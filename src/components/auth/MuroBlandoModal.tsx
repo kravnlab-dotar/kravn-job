@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { LockOpen, X } from 'lucide-react';
+import { Eye, EyeOff, LockOpen, X } from 'lucide-react';
 import { useJob } from '@/context/JobContext';
 
 export function MuroBlandoModal() {
@@ -11,6 +11,7 @@ export function MuroBlandoModal() {
   const [whatsapp, setWhatsapp] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [mostrarPassword, setMostrarPassword] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,7 +56,10 @@ export function MuroBlandoModal() {
         <div className="mt-4 grid grid-cols-2 rounded-xl bg-slate-950 p-1 text-sm">
           <button
             type="button"
-            onClick={() => { setModo('registro'); setError(null); }}
+            onClick={() => {
+              setModo('registro');
+              setError(null);
+            }}
             className={`rounded-lg py-2 font-medium transition ${
               modo === 'registro' ? 'bg-orange-500 text-white' : 'text-slate-400 hover:text-white'
             }`}
@@ -64,7 +68,10 @@ export function MuroBlandoModal() {
           </button>
           <button
             type="button"
-            onClick={() => { setModo('login'); setError(null); }}
+            onClick={() => {
+              setModo('login');
+              setError(null);
+            }}
             className={`rounded-lg py-2 font-medium transition ${
               modo === 'login' ? 'bg-orange-500 text-white' : 'text-slate-400 hover:text-white'
             }`}
@@ -104,15 +111,25 @@ export function MuroBlandoModal() {
             className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-400 focus:border-orange-500 focus:outline-none"
           />
 
-          <input
-            type="password"
-            required
-            minLength={6}
-            placeholder="Contraseña (mínimo 6 caracteres)"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-400 focus:border-orange-500 focus:outline-none"
-          />
+          <div className="relative">
+            <input
+              type={mostrarPassword ? 'text' : 'password'}
+              required
+              minLength={6}
+              placeholder="Contraseña (mínimo 6 caracteres)"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full rounded-xl border border-slate-700 bg-slate-950 py-2.5 pr-10 pl-3.5 text-sm text-white placeholder-slate-400 focus:border-orange-500 focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => setMostrarPassword((prev) => !prev)}
+              aria-label={mostrarPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-white"
+            >
+              {mostrarPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
 
           {error && (
             <p className="rounded-lg bg-red-500/15 px-3 py-2 text-xs text-red-300">{error}</p>
