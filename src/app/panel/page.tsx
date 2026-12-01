@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useJob } from '@/context/JobContext';
 import { RUBROS } from '@/data/rubros';
+import RevisionIdentidadAdmin from '@/components/admin/RevisionIdentidadAdmin';
 
 export default function PanelAdminPage() {
   const {
@@ -22,13 +23,9 @@ export default function PanelAdminPage() {
     eliminarPrestadorSoft,
     cambiarEstadoPedido,
     resetDemo,
+    esAdmin,
+    cargando,
   } = useJob();
-
-  const activos = prestadores.filter((p) => p.activo);
-  const pendientesCount = activos.filter((p) => p.estado === 'pendiente').length;
-  const aprobadosCount = activos.filter((p) => p.estado === 'aprobado').length;
-
-  const { esAdmin, cargando } = useJob();
 
   if (!cargando && !esAdmin) {
     return (
@@ -40,6 +37,10 @@ export default function PanelAdminPage() {
       </div>
     );
   }
+
+  const activos = prestadores.filter((p) => p.activo);
+  const pendientesCount = activos.filter((p) => p.estado === 'pendiente').length;
+  const aprobadosCount = activos.filter((p) => p.estado === 'aprobado').length;
 
   return (
     <div className="space-y-6">
@@ -88,6 +89,9 @@ export default function PanelAdminPage() {
           </p>
         </div>
       </div>
+
+      {/* Auditoría de DNI privado y puntaje de confianza */}
+      <RevisionIdentidadAdmin />
 
       {/* Gestión de Prestadores */}
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
