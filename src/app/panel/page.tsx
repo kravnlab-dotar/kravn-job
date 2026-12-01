@@ -28,6 +28,19 @@ export default function PanelAdminPage() {
   const pendientesCount = activos.filter((p) => p.estado === 'pendiente').length;
   const aprobadosCount = activos.filter((p) => p.estado === 'aprobado').length;
 
+  const { esAdmin, cargando } = useJob();
+
+  if (!cargando && !esAdmin) {
+    return (
+      <div className="mx-auto max-w-md space-y-3 rounded-2xl border border-slate-200 bg-white p-8 text-center">
+        <h1 className="text-lg font-extrabold text-slate-950">Acceso restringido</h1>
+        <p className="text-xs text-slate-600">
+          Esta consola es exclusiva para la administración de Kravn Job.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">

@@ -3,12 +3,20 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useJob } from '@/context/JobContext';
-import { LogIn, LogOut, Wrench } from 'lucide-react';
+import { LogIn, LogOut, ShieldCheck, User, Wrench } from 'lucide-react';
 import CompartirAppButton from '@/components/ui/CompartirAppButton';
 
 export default function Navbar() {
   const pathname = usePathname();
-  const { prestadores, solicitudes, estaLogueado, perfil, abrirModalAuth, cerrarSesion } = useJob();
+  const {
+    prestadores,
+    solicitudes,
+    estaLogueado,
+    esAdmin,
+    perfil,
+    abrirModalAuth,
+    cerrarSesion,
+  } = useJob();
 
   const pendientesAdmin = prestadores.filter((p) => p.activo && p.estado === 'pendiente').length;
   const sinResenaCount = solicitudes.filter(
@@ -20,13 +28,13 @@ export default function Navbar() {
     { href: '/pedido', label: 'Pedir Presupuesto', badge: 0 },
     { href: '/solicitudes', label: 'Mis Solicitudes', badge: sinResenaCount },
     { href: '/publicar', label: 'Ofrecer Servicios', badge: 0 },
-    { href: '/panel', label: 'Admin', badge: pendientesAdmin },
+    ...(esAdmin ? [{ href: '/panel', label: 'Admin', badge: pendientesAdmin }] : []),
   ];
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2.5 px-4 py-3">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           <Link href="/" className="flex items-center gap-2 text-lg font-extrabold text-slate-950">
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-950 text-orange-400">
               <Wrench className="h-4 w-4" />
@@ -39,17 +47,40 @@ export default function Navbar() {
           <CompartirAppButton variante="navbar" />
 
           {estaLogueado ? (
-            <button
-              type="button"
-              onClick={() => void cerrarSesion()}
-              title="Cerrar sesión"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-100"
-            >
-              <span className="max-w-[90px] truncate">
-                {perfil?.nombre?.split(' ')[0] || 'Cuenta'}
-              </span>
-              <LogOut className="h-3.5 w-3.5 text-slate-500" />
-            </button>
+            <div className="flex items-center gap-1">
+              <Link
+                href="/perfil"
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition ${
+                  esAdmin
+                    ? 'border-orange-300 bg-orange-50 text-orange-950 hover:bg-orange-100'
+                    : 'border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100'
+                }`}
+              >
+                {esAdmin ? (
+                  <ShieldCheck className="h-3.5 w-3.5 text-orange-600" />
+                ) : (
+                  <User className="h-3.5 w-3.5 text-blue-900" />
+                )}
+                <span className="max-w-[90px] truncate">
+                  {perfil?.nombre?.split(' ')[0] || 'Mi Perfil'}
+                </span>
+                {!esAdmin && perfil && (
+                  <span className="rounded bg-blue-950 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                    {perfil.puntos_confianza} pts
+                  </span>
+                )}
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => void cerrarSesion()}
+                title="Cerrar sesión"
+                aria-label="Cerrar sesión"
+                className="rounded-lg border border-slate-200 p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+              </button>
+            </div>
           ) : (
             <button
               type="button"

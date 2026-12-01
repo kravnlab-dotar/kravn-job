@@ -69,8 +69,16 @@ export interface PerfilUsuario {
   id: string;
   nombre: string | null;
   email: string | null;
+  dni: string | null;
   whatsapp: string | null;
+  barrio: string | null;
   rol: 'vecino' | 'prestador' | 'admin';
+  foto_rostro_url: string | null;
+  dni_frente_path: string | null;
+  dni_dorso_path: string | null;
+  identidad_verificada: boolean;
+  puntos_confianza: number;
+  datos_bloqueados: boolean;
 }
 
 export interface PrestadorConEstadoAuth extends Prestador {
@@ -95,10 +103,21 @@ interface JobContextType {
   iniciarSesion: (email: string, password: string) => Promise<{ error: string | null }>;
   registrarCuentaRapida: (datos: {
     nombre: string;
+    dni: string;
+    barrio: string;
     email: string;
     whatsapp: string;
     password: string;
     rol?: 'vecino' | 'prestador';
+    fotoRostroUrl?: string | null;
+    dniFrentePath?: string | null;
+    dniDorsoPath?: string | null;
+  }) => Promise<{ error: string | null }>;
+  actualizarVerificacionPerfil: (datos: {
+    barrio?: string;
+    fotoRostroUrl?: string;
+    dniFrentePath?: string;
+    dniDorsoPath?: string;
   }) => Promise<{ error: string | null }>;
   cerrarSesion: () => Promise<void>;
   recargarDatos: () => Promise<void>;
@@ -161,7 +180,9 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
   const cargarPerfil = useCallback(async (uid: string) => {
     const { data } = await supabase
       .from('perfiles')
-      .select('id, nombre, email, whatsapp, rol')
+      .select(
+        'id, nombre, email, dni, whatsapp, barrio, rol, foto_rostro_url, dni_frente_path, dni_dorso_path, identidad_verificada, puntos_confianza, datos_bloqueados'
+      )
       .eq('id', uid)
       .maybeSingle();
 
@@ -183,7 +204,6 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
     const { data: sessionData } = await supabase.auth.getSession();
     const userActual = sessionData.session?.user ?? null;
 
-    // Si hay sesión (admin o dueño de ficha pendiente), traemos también sus registros de la tabla base
     let rowsTablaBase: Record<string, unknown>[] = [];
     if (userActual) {
       const { data: baseData } = await supabase
@@ -208,12 +228,16 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
       packsPorPrestador.set(s.prestador_id, lista);
     });
 
-    const mapRowToPrestador = (p: Record<string, unknown>, estadoForzado?: EstadoPrestador): PrestadorConEstadoAuth => {
+    const mapRowToPrestador = (
+      p: Record<string, unknown>,
+      estadoForzado?: EstadoPrestador
+    ): PrestadorConEstadoAuth => {
       const id = String(p.id);
       const presupuestoSinCargo = Boolean(p.presupuesto_sin_cargo);
-      const tarifaRef = p.tarifa_referencia !== null && p.tarifa_referencia !== undefined
-        ? Number(p.tarifa_referencia)
-        : null;
+      const tarifaRef =
+        p.tarifa_referencia !== null && p.tarifa_referencia !== undefined
+          ? Number(p.tarifa_referencia)
+          : null;
 
       return {
         id,
@@ -396,10 +420,15 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
 
   const registrarCuentaRapida = async (datos: {
     nombre: string;
+    dni: string;
+    barrio: string;
     email: string;
     whatsapp: string;
     password: string;
     rol?: 'vecino' | 'prestador';
+    fotoRostroUrl?: string | null;
+    dniFrentePath?: string | null;
+    dniDorsoPath?: string | null;
   }) => {
     const { error } = await supabase.auth.signUp({
       email: datos.email.trim(),
@@ -407,13 +436,39 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
       options: {
         data: {
           nombre: datos.nombre.trim(),
+          dni: datos.dni.replace(/\D/g, ''),
+          barrio: datos.barrio.trim(),
           whatsapp: datos.whatsapp.trim(),
           rol: datos.rol ?? 'vecino',
+          foto_rostro_url: datos.fotoRostroUrl ?? null,
+          dni_frente_path: datos.dniFrentePath ?? null,
+          dni_dorso_path: datos.dniDorsoPath ?? null,
         },
       },
     });
     if (error) return { error: error.message };
     cerrarModalAuth();
+    return { error: null };
+  };
+
+  const actualizarVerificacionPerfil = async (datos: {
+    barrio?: string;
+    fotoRostroUrl?: string;
+    dniFrentePath?: string;
+    dniDorsoPath?: string;
+  }) => {
+    if (!usuario) return { error: 'No hay sesión activa.' };
+
+    const payload: Record<string, string> = {};
+    if (datos.barrio !== undefined && datos.barrio.trim()) payload.barrio = datos.barrio.trim();
+    if (datos.fotoRostroUrl) payload.foto_rostro_url = datos.fotoRostroUrl;
+    if (datos.dniFrentePath) payload.dni_frente_path = datos.dniFrentePath;
+    if (datos.dniDorsoPath) payload.dni_dorso_path = datos.dniDorsoPath;
+
+    const { error } = await supabase.from('perfiles').update(payload).eq('id', usuario.id);
+
+    if (error) return { error: error.message };
+    await cargarPerfil(usuario.id);
     return { error: null };
   };
 
@@ -698,6 +753,7 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
         cerrarModalAuth,
         iniciarSesion,
         registrarCuentaRapida,
+        actualizarVerificacionPerfil,
         cerrarSesion,
         recargarDatos,
         agregarPrestador,
