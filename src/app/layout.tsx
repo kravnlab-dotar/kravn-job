@@ -4,6 +4,7 @@ import './globals.css';
 import { JobProvider } from '@/context/JobContext';
 import Navbar from '@/components/layout/Navbar';
 import InstalarAppBanner from '@/components/pwa/InstalarAppBanner';
+import { MuroBlandoModal } from '@/components/auth/MuroBlandoModal';
 
 export const metadata: Metadata = {
   title: 'Kravn Job · Oficios y Servicios Locales Verificados',
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Navbar />
           </Suspense>
           <main className="mx-auto max-w-5xl px-4 py-6">{children}</main>
+          <MuroBlandoModal />
         </JobProvider>
       </body>
     </html>

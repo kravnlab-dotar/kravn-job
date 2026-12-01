@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, Copy, MessageCircle, Share2 } from 'lucide-react';
 
 interface Props {
@@ -9,25 +9,24 @@ interface Props {
 
 export default function CompartirAppButton({ variante = 'navbar' }: Props) {
   const [copiado, setCopiado] = useState(false);
+  const [originUrl, setOriginUrl] = useState('https://job.kravn.ar');
 
-  const obtenerUrl = () => {
+  useEffect(() => {
     if (typeof window !== 'undefined' && window.location.origin) {
-      return window.location.origin;
+      setOriginUrl(window.location.origin);
     }
-    return 'https://job.kravn.ar';
-  };
+  }, []);
 
   const textoInvitacion =
     'Mirá Kravn Job: una app local para encontrar electricistas, jardineros, plomeros y servicios verificados con precios claros.';
 
   const handleCompartirNativo = async () => {
-    const url = obtenerUrl();
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
         await navigator.share({
           title: 'Kravn Job · Oficios y Servicios Locales',
           text: textoInvitacion,
-          url,
+          url: originUrl,
         });
         return;
       } catch {
@@ -38,9 +37,8 @@ export default function CompartirAppButton({ variante = 'navbar' }: Props) {
   };
 
   const handleCopiar = async () => {
-    const url = obtenerUrl();
     try {
-      await navigator.clipboard.writeText(`${textoInvitacion} ${url}`);
+      await navigator.clipboard.writeText(`${textoInvitacion} ${originUrl}`);
       setCopiado(true);
       setTimeout(() => setCopiado(false), 2500);
     } catch {
@@ -49,7 +47,7 @@ export default function CompartirAppButton({ variante = 'navbar' }: Props) {
   };
 
   const linkWhatsAppShare = `https://wa.me/?text=${encodeURIComponent(
-    `${textoInvitacion} ${obtenerUrl()}`
+    `${textoInvitacion} ${originUrl}`
   )}`;
 
   if (variante === 'navbar') {

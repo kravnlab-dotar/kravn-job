@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Clock,
   Flame,
+  Lock,
   MapPin,
   MessageCircle,
   Send,
@@ -27,7 +28,14 @@ function PerfilPrestadorContenido() {
   const router = useRouter();
   const slug = typeof params?.slug === 'string' ? params.slug : '';
 
-  const { prestadores, resenas, crearSolicitud, obtenerPromedioPrestador } = useJob();
+  const {
+    prestadores,
+    resenas,
+    crearSolicitud,
+    obtenerPromedioPrestador,
+    estaLogueado,
+    abrirModalAuth,
+  } = useJob();
 
   const prestador = prestadores.find((p) => p.slug === slug && p.activo);
 
@@ -59,6 +67,12 @@ function PerfilPrestadorContenido() {
 
   const handleEnviarSolicitud = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!estaLogueado) {
+      abrirModalAuth(
+        'Iniciá sesión gratis en 10 segundos para registrar tu pedido y habilitar la reseña verificada.'
+      );
+      return;
+    }
     if (!clienteNombre.trim() || !clienteWhatsapp.trim() || !detalleTrabajo.trim()) return;
 
     const packObj = prestador.packs.find((pk) => pk.id === packSeleccionado);
@@ -211,9 +225,25 @@ function PerfilPrestadorContenido() {
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <h3 className="text-sm font-bold text-slate-950">{pack.titulo}</h3>
-                      <span className="rounded-lg bg-blue-950 px-2.5 py-1 text-xs font-extrabold text-white">
-                        Desde {formatearARS(pack.precioDesde)}
-                      </span>
+                      {estaLogueado ? (
+                        <span className="rounded-lg bg-blue-950 px-2.5 py-1 text-xs font-extrabold text-white">
+                          Desde {formatearARS(pack.precioDesde)}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            abrirModalAuth(
+                              'Creá tu cuenta gratis para desbloquear las tarifas de referencia.'
+                            );
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg bg-orange-100 px-2.5 py-1 text-xs font-extrabold text-orange-800 hover:bg-orange-200"
+                        >
+                          <Lock className="h-3 w-3" />
+                          Ver tarifa (gratis)
+                        </button>
+                      )}
                     </div>
                     <p className="mt-1 text-xs text-slate-600">{pack.descripcion}</p>
                     <p className="mt-2 text-[11px] text-slate-500">
@@ -373,15 +403,30 @@ function PerfilPrestadorContenido() {
             )}
 
             <div className="border-t border-slate-100 pt-3">
-              <a
-                href={crearLinkWhatsApp(prestador.whatsapp, mensajeDirectoWA)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-2.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-[#1ebe5d]"
-              >
-                <MessageCircle className="h-4 w-4" />
-                Consulta rápida por WhatsApp
-              </a>
+              {estaLogueado ? (
+                <a
+                  href={crearLinkWhatsApp(prestador.whatsapp, mensajeDirectoWA)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-2.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-[#1ebe5d]"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  Consulta rápida por WhatsApp
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() =>
+                    abrirModalAuth(
+                      `Ingresá gratis en 10 segundos para ver el WhatsApp directo de ${prestador.nombre}.`
+                    )
+                  }
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-slate-800"
+                >
+                  <Lock className="h-4 w-4 text-orange-400" />
+                  Desbloquear WhatsApp directo
+                </button>
+              )}
             </div>
           </div>
         </div>

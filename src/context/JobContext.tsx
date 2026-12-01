@@ -1,6 +1,7 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import type { User } from '@supabase/supabase-js';
 import {
   EstadoPedido,
   EstadoPrestador,
@@ -19,8 +20,7 @@ import {
   SOLICITUDES_INICIALES,
 } from '@/data/seedData';
 import { generarSlug } from '@/utils/texto';
-
-const STORAGE_KEY = 'kravn_job_v1';
+import { supabase } from '@/lib/supabase';
 
 interface NuevoPrestadorInput {
   nombre: string;
@@ -65,11 +65,43 @@ interface NuevaResenaInput {
   precioAcordado: boolean;
 }
 
+export interface PerfilUsuario {
+  id: string;
+  nombre: string | null;
+  email: string | null;
+  whatsapp: string | null;
+  rol: 'vecino' | 'prestador' | 'admin';
+}
+
+export interface PrestadorConEstadoAuth extends Prestador {
+  desbloqueado?: boolean;
+  fotoUrl?: string | null;
+}
+
 interface JobContextType {
-  prestadores: Prestador[];
+  cargando: boolean;
+  usuario: User | null;
+  perfil: PerfilUsuario | null;
+  esAdmin: boolean;
+  estaLogueado: boolean;
+  prestadores: PrestadorConEstadoAuth[];
   pedidos: PedidoAbierto[];
   solicitudes: Solicitud[];
   resenas: Resena[];
+  modalAuthAbierto: boolean;
+  motivoModalAuth: string;
+  abrirModalAuth: (motivo?: string) => void;
+  cerrarModalAuth: () => void;
+  iniciarSesion: (email: string, password: string) => Promise<{ error: string | null }>;
+  registrarCuentaRapida: (datos: {
+    nombre: string;
+    email: string;
+    whatsapp: string;
+    password: string;
+    rol?: 'vecino' | 'prestador';
+  }) => Promise<{ error: string | null }>;
+  cerrarSesion: () => Promise<void>;
+  recargarDatos: () => Promise<void>;
   agregarPrestador: (datos: NuevoPrestadorInput) => Prestador;
   cambiarEstadoPrestador: (id: string, estado: EstadoPrestador) => void;
   toggleVerificarPrestador: (id: string) => void;
@@ -86,6 +118,11 @@ interface JobContextType {
 
 const JobContext = createContext<JobContextType | undefined>(undefined);
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function esUUID(val?: string | null): val is string {
+  return Boolean(val && UUID_REGEX.test(val));
+}
+
 function fechaHoyISO(): string {
   const ahora = new Date();
   const y = ahora.getFullYear();
@@ -94,50 +131,303 @@ function fechaHoyISO(): string {
   return `${y}-${m}-${d}`;
 }
 
+function urgenciaToDB(u: UrgenciaPedido): 'urgente' | 'esta_semana' | 'normal' {
+  if (u === 'hoy') return 'urgente';
+  if (u === 'esta_semana') return 'esta_semana';
+  return 'normal';
+}
+
+function urgenciaFromDB(u: string): UrgenciaPedido {
+  if (u === 'urgente') return 'hoy';
+  if (u === 'esta_semana') return 'esta_semana';
+  return 'flexible';
+}
+
 export function JobProvider({ children }: { children: React.ReactNode }) {
-  const [prestadores, setPrestadores] = useState<Prestador[]>(PRESTADORES_INICIALES);
+  const [cargando, setCargando] = useState(true);
+  const [usuario, setUsuario] = useState<User | null>(null);
+  const [perfil, setPerfil] = useState<PerfilUsuario | null>(null);
+
+  const [prestadores, setPrestadores] = useState<PrestadorConEstadoAuth[]>(PRESTADORES_INICIALES);
   const [pedidos, setPedidos] = useState<PedidoAbierto[]>(PEDIDOS_INICIALES);
   const [solicitudes, setSolicitudes] = useState<Solicitud[]>(SOLICITUDES_INICIALES);
   const [resenas, setResenas] = useState<Resena[]>(RESENAS_INICIALES);
-  const [cargado, setCargado] = useState(false);
 
-  useEffect(() => {
-    try {
-      const guardado = localStorage.getItem(STORAGE_KEY);
-      if (guardado) {
-        const parsed = JSON.parse(guardado);
-        if (Array.isArray(parsed.prestadores)) setPrestadores(parsed.prestadores);
-        if (Array.isArray(parsed.pedidos)) setPedidos(parsed.pedidos);
-        if (Array.isArray(parsed.solicitudes)) setSolicitudes(parsed.solicitudes);
-        if (Array.isArray(parsed.resenas)) setResenas(parsed.resenas);
-      }
-    } catch {
-      // Mantiene datos semilla si falla localStorage
-    } finally {
-      setCargado(true);
+  const [modalAuthAbierto, setModalAuthAbierto] = useState(false);
+  const [motivoModalAuth, setMotivoModalAuth] = useState(
+    'Creá tu cuenta gratis en 10 segundos para ver tarifas exactas y contactar directo por WhatsApp.'
+  );
+
+  const cargarPerfil = useCallback(async (uid: string) => {
+    const { data } = await supabase
+      .from('perfiles')
+      .select('id, nombre, email, whatsapp, rol')
+      .eq('id', uid)
+      .maybeSingle();
+
+    if (data) {
+      setPerfil(data as PerfilUsuario);
     }
   }, []);
 
-  useEffect(() => {
-    if (!cargado) return;
-    try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({ prestadores, pedidos, solicitudes, resenas })
-      );
-    } catch {
-      // Ignora errores de cuota de almacenamiento
+  const recargarDatos = useCallback(async () => {
+    setCargando(true);
+
+    const [resPrestadores, resServicios, resPedidos, resResenas] = await Promise.all([
+      supabase.from('prestadores_publico').select('*').order('verificado', { ascending: false }),
+      supabase.from('servicios_pack_publico').select('*').order('orden', { ascending: true }),
+      supabase.from('pedidos_abiertos_publico').select('*').order('created_at', { ascending: false }),
+      supabase.from('resenas').select('*').order('created_at', { ascending: false }),
+    ]);
+
+    const { data: sessionData } = await supabase.auth.getSession();
+    const userActual = sessionData.session?.user ?? null;
+
+    // Si hay sesión (admin o dueño de ficha pendiente), traemos también sus registros de la tabla base
+    let rowsTablaBase: Record<string, unknown>[] = [];
+    if (userActual) {
+      const { data: baseData } = await supabase
+        .from('prestadores')
+        .select('*')
+        .eq('activo', true)
+        .order('created_at', { ascending: false });
+      rowsTablaBase = (baseData as Record<string, unknown>[]) ?? [];
     }
-  }, [prestadores, pedidos, solicitudes, resenas, cargado]);
+
+    const packsPorPrestador = new Map<string, ServicioPack[]>();
+    (resServicios.data ?? []).forEach((s) => {
+      const lista = packsPorPrestador.get(s.prestador_id) ?? [];
+      lista.push({
+        id: s.id,
+        titulo: s.titulo,
+        descripcion: s.descripcion ?? '',
+        precioDesde: s.tarifa_base !== null ? Number(s.tarifa_base) : 0,
+        unidad: s.unidad || 'por trabajo',
+        tiempoEstimado: 'A coordinar',
+      });
+      packsPorPrestador.set(s.prestador_id, lista);
+    });
+
+    const mapRowToPrestador = (p: Record<string, unknown>, estadoForzado?: EstadoPrestador): PrestadorConEstadoAuth => {
+      const id = String(p.id);
+      const presupuestoSinCargo = Boolean(p.presupuesto_sin_cargo);
+      const tarifaRef = p.tarifa_referencia !== null && p.tarifa_referencia !== undefined
+        ? Number(p.tarifa_referencia)
+        : null;
+
+      return {
+        id,
+        slug: String(p.slug),
+        nombre: String(p.nombre),
+        rubroId: String(p.rubro),
+        barrioZona: String(p.zona_cobertura || 'Oberá'),
+        whatsapp: p.whatsapp ? String(p.whatsapp) : '',
+        descripcion: p.descripcion ? String(p.descripcion) : '',
+        valorVisita: presupuestoSinCargo ? null : tarifaRef,
+        textoVisita: p.politica_visita
+          ? String(p.politica_visita)
+          : presupuestoSinCargo
+            ? 'Visita y presupuesto sin cargo en Oberá'
+            : 'Consultar costo de visita técnica',
+        atiendeUrgencias: Boolean(p.urgencias_24hs),
+        verificado: Boolean(p.verificado),
+        estado: estadoForzado ?? ((p.estado as EstadoPrestador) || 'aprobado'),
+        activo: p.activo !== undefined ? Boolean(p.activo) : true,
+        tiempoRespuesta: 'Menos de 1 hora',
+        trabajosCompletados: Number(p.trabajos_completados ?? 0),
+        porcentajeCumplimiento: Number(p.cumplimiento_presupuesto ?? 100),
+        packs: packsPorPrestador.get(id) ?? [],
+        fechaAlta: p.created_at ? String(p.created_at).slice(0, 10) : fechaHoyISO(),
+        desbloqueado: p.desbloqueado !== undefined ? Boolean(p.desbloqueado) : Boolean(userActual),
+        fotoUrl: p.foto_url ? String(p.foto_url) : null,
+      };
+    };
+
+    const aprobadosPublicos = (resPrestadores.data ?? []).map((row) =>
+      mapRowToPrestador(row as Record<string, unknown>, 'aprobado')
+    );
+
+    const idsPublicos = new Set(aprobadosPublicos.map((p) => p.id));
+    const extrasAdmin = rowsTablaBase
+      .filter((row) => !idsPublicos.has(String(row.id)))
+      .map((row) => mapRowToPrestador(row));
+
+    const combinados = [...extrasAdmin, ...aprobadosPublicos];
+    setPrestadores(combinados.length > 0 ? combinados : PRESTADORES_INICIALES);
+
+    if (resPedidos.data && resPedidos.data.length > 0) {
+      setPedidos(
+        resPedidos.data.map((ped) => ({
+          id: ped.id,
+          rubroId: ped.rubro,
+          titulo: ped.titulo,
+          descripcion: ped.detalle,
+          barrioZona: ped.barrio,
+          urgencia: urgenciaFromDB(ped.nivel_urgencia),
+          clienteNombre: ped.cliente_nombre,
+          clienteWhatsapp: ped.cliente_whatsapp ?? '',
+          estado: (ped.estado as EstadoPedido) || 'abierto',
+          fechaCreacion: ped.created_at ? String(ped.created_at).slice(0, 10) : fechaHoyISO(),
+          postulacionesCount: 0,
+        }))
+      );
+    } else {
+      setPedidos(PEDIDOS_INICIALES);
+    }
+
+    const resenasData = resResenas.data ?? [];
+    const solicitudesConResena = new Set(resenasData.map((r) => r.solicitud_id));
+
+    if (resenasData.length > 0) {
+      setResenas(
+        resenasData.map((r) => ({
+          id: r.id,
+          solicitudId: r.solicitud_id,
+          prestadorId: r.prestador_id,
+          autorNombre: 'Vecino verificado',
+          puntaje: Number(r.estrellas),
+          comentario: r.comentario ?? '',
+          puntualidad: Boolean(r.puntualidad),
+          precioAcordado: Boolean(r.respeto_presupuesto),
+          fecha: r.created_at ? String(r.created_at).slice(0, 10) : fechaHoyISO(),
+        }))
+      );
+    } else {
+      setResenas(RESENAS_INICIALES);
+    }
+
+    if (userActual) {
+      const { data: solData } = await supabase
+        .from('solicitudes')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (solData && solData.length > 0) {
+        const mapaPrestadores = new Map(combinados.map((p) => [p.id, p]));
+        setSolicitudes(
+          solData.map((s) => {
+            const prest = mapaPrestadores.get(s.prestador_id);
+            let detalleTrabajo = s.detalle ?? '';
+            let packElegido: string | undefined;
+            let presupuestoAcordado: number | undefined;
+            let clienteNombre = userActual.user_metadata?.nombre || 'Cliente';
+            let clienteWhatsapp = userActual.user_metadata?.whatsapp || '';
+
+            try {
+              if (s.detalle && s.detalle.startsWith('{')) {
+                const parsed = JSON.parse(s.detalle);
+                detalleTrabajo = parsed.detalleTrabajo ?? detalleTrabajo;
+                packElegido = parsed.packElegido;
+                presupuestoAcordado = parsed.presupuestoAcordado;
+                clienteNombre = parsed.clienteNombre ?? clienteNombre;
+                clienteWhatsapp = parsed.clienteWhatsapp ?? clienteWhatsapp;
+              }
+            } catch {
+              // Mantiene detalle plano si no es JSON
+            }
+
+            return {
+              id: s.id,
+              prestadorId: s.prestador_id,
+              prestadorNombre: prest?.nombre ?? 'Prestador',
+              rubroNombre: prest?.rubroId ?? '',
+              clienteNombre,
+              clienteWhatsapp,
+              detalleTrabajo,
+              packElegido,
+              presupuestoAcordado,
+              estado: (s.estado as EstadoSolicitud) || 'enviada',
+              fechaCreacion: s.created_at ? String(s.created_at).slice(0, 10) : fechaHoyISO(),
+              tieneResena: solicitudesConResena.has(s.id),
+            };
+          })
+        );
+      } else {
+        setSolicitudes(SOLICITUDES_INICIALES);
+      }
+    } else {
+      setSolicitudes(SOLICITUDES_INICIALES);
+    }
+
+    setCargando(false);
+  }, []);
+
+  useEffect(() => {
+    let montado = true;
+
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (!montado) return;
+      const u = data.session?.user ?? null;
+      setUsuario(u);
+      if (u) await cargarPerfil(u.id);
+      await recargarDatos();
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      const u = session?.user ?? null;
+      setUsuario(u);
+      if (u) {
+        await cargarPerfil(u.id);
+      } else {
+        setPerfil(null);
+      }
+      await recargarDatos();
+    });
+
+    return () => {
+      montado = false;
+      listener.subscription.unsubscribe();
+    };
+  }, [cargarPerfil, recargarDatos]);
+
+  const abrirModalAuth = (motivo?: string) => {
+    if (motivo) setMotivoModalAuth(motivo);
+    setModalAuthAbierto(true);
+  };
+
+  const cerrarModalAuth = () => setModalAuthAbierto(false);
+
+  const iniciarSesion = async (email: string, password: string) => {
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) return { error: error.message };
+    cerrarModalAuth();
+    return { error: null };
+  };
+
+  const registrarCuentaRapida = async (datos: {
+    nombre: string;
+    email: string;
+    whatsapp: string;
+    password: string;
+    rol?: 'vecino' | 'prestador';
+  }) => {
+    const { error } = await supabase.auth.signUp({
+      email: datos.email.trim(),
+      password: datos.password,
+      options: {
+        data: {
+          nombre: datos.nombre.trim(),
+          whatsapp: datos.whatsapp.trim(),
+          rol: datos.rol ?? 'vecino',
+        },
+      },
+    });
+    if (error) return { error: error.message };
+    cerrarModalAuth();
+    return { error: null };
+  };
+
+  const cerrarSesion = async () => {
+    await supabase.auth.signOut();
+  };
 
   const agregarPrestador = (datos: NuevoPrestadorInput): Prestador => {
-    const id = `prest-${Date.now()}`;
+    const tempId = `prest-${Date.now()}`;
     const slugBase = generarSlug(`${datos.nombre}-${datos.rubroId}`);
-    const slugExiste = prestadores.some((p) => p.slug === slugBase);
-    const slug = slugExiste ? `${slugBase}-${Math.floor(Math.random() * 90 + 10)}` : slugBase;
+    const slug = `${slugBase}-${Math.floor(Math.random() * 900 + 100)}`;
 
-    const nuevo: Prestador = {
-      id,
+    const nuevo: PrestadorConEstadoAuth = {
+      id: tempId,
       slug,
       nombre: datos.nombre,
       rubroId: datos.rubroId,
@@ -154,6 +444,7 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
       trabajosCompletados: 0,
       porcentajeCumplimiento: 100,
       fechaAlta: fechaHoyISO(),
+      desbloqueado: true,
       packs: datos.packs.map((pack, idx) => ({
         ...pack,
         id: `pack-${Date.now()}-${idx}`,
@@ -161,25 +452,76 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
     };
 
     setPrestadores((prev) => [nuevo, ...prev]);
+
+    void (async () => {
+      const { data: insertado } = await supabase
+        .from('prestadores')
+        .insert({
+          user_id: usuario?.id ?? null,
+          slug,
+          nombre: datos.nombre.trim(),
+          rubro: datos.rubroId,
+          descripcion: datos.descripcion.trim(),
+          zona_cobertura: datos.barrioZona.trim() || 'Oberá',
+          whatsapp: datos.whatsapp.trim(),
+          urgencias_24hs: datos.atiendeUrgencias,
+          presupuesto_sin_cargo: datos.valorVisita === null,
+          politica_visita: datos.textoVisita,
+          tarifa_referencia: datos.valorVisita ?? datos.packs[0]?.precioDesde ?? null,
+          estado: 'pendiente',
+        })
+        .select('id')
+        .single();
+
+      if (insertado && datos.packs.length > 0) {
+        await supabase.from('servicios_pack').insert(
+          datos.packs.map((pk, idx) => ({
+            prestador_id: insertado.id,
+            titulo: pk.titulo.trim(),
+            descripcion: pk.descripcion?.trim() ?? null,
+            tarifa_base: pk.precioDesde,
+            unidad: pk.unidad || 'por trabajo',
+            orden: idx,
+          }))
+        );
+      }
+      await recargarDatos();
+    })();
+
     return nuevo;
   };
 
   const cambiarEstadoPrestador = (id: string, estado: EstadoPrestador) => {
-    setPrestadores((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, estado } : p))
-    );
+    setPrestadores((prev) => prev.map((p) => (p.id === id ? { ...p, estado } : p)));
+    if (esUUID(id)) {
+      void supabase.from('prestadores').update({ estado }).eq('id', id).then(() => recargarDatos());
+    }
   };
 
   const toggleVerificarPrestador = (id: string) => {
+    const actual = prestadores.find((p) => p.id === id);
+    const nuevoValor = !actual?.verificado;
     setPrestadores((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, verificado: !p.verificado } : p))
+      prev.map((p) => (p.id === id ? { ...p, verificado: nuevoValor } : p))
     );
+    if (esUUID(id)) {
+      void supabase
+        .from('prestadores')
+        .update({ verificado: nuevoValor })
+        .eq('id', id)
+        .then(() => recargarDatos());
+    }
   };
 
   const eliminarPrestadorSoft = (id: string) => {
-    setPrestadores((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, activo: false } : p))
-    );
+    setPrestadores((prev) => prev.map((p) => (p.id === id ? { ...p, activo: false } : p)));
+    if (esUUID(id)) {
+      void supabase
+        .from('prestadores')
+        .update({ activo: false })
+        .eq('id', id)
+        .then(() => recargarDatos());
+    }
   };
 
   const crearPedidoAbierto = (datos: NuevoPedidoInput): PedidoAbierto => {
@@ -191,6 +533,22 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
       postulacionesCount: 0,
     };
     setPedidos((prev) => [nuevo, ...prev]);
+
+    void supabase
+      .from('pedidos_abiertos')
+      .insert({
+        cliente_id: usuario?.id ?? null,
+        cliente_nombre: datos.clienteNombre.trim(),
+        cliente_whatsapp: datos.clienteWhatsapp.trim(),
+        rubro: datos.rubroId,
+        nivel_urgencia: urgenciaToDB(datos.urgencia),
+        barrio: datos.barrioZona.trim(),
+        titulo: datos.titulo.trim(),
+        detalle: datos.descripcion.trim(),
+        estado: 'abierto',
+      })
+      .then(() => recargarDatos());
+
     return nuevo;
   };
 
@@ -208,6 +566,13 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
     setPedidos((prev) =>
       prev.map((ped) => (ped.id === pedidoId ? { ...ped, estado } : ped))
     );
+    if (esUUID(pedidoId)) {
+      void supabase
+        .from('pedidos_abiertos')
+        .update({ estado })
+        .eq('id', pedidoId)
+        .then(() => recargarDatos());
+    }
   };
 
   const crearSolicitud = (datos: NuevaSolicitudInput): Solicitud => {
@@ -219,6 +584,25 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
       tieneResena: false,
     };
     setSolicitudes((prev) => [nueva, ...prev]);
+
+    if (usuario && esUUID(datos.prestadorId)) {
+      void supabase
+        .from('solicitudes')
+        .insert({
+          prestador_id: datos.prestadorId,
+          cliente_id: usuario.id,
+          detalle: JSON.stringify({
+            detalleTrabajo: datos.detalleTrabajo,
+            packElegido: datos.packElegido,
+            presupuestoAcordado: datos.presupuestoAcordado,
+            clienteNombre: datos.clienteNombre,
+            clienteWhatsapp: datos.clienteWhatsapp,
+          }),
+          estado: 'enviada',
+        })
+        .then(() => recargarDatos());
+    }
+
     return nueva;
   };
 
@@ -237,6 +621,17 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
         )
       );
     }
+
+    if (esUUID(solicitudId)) {
+      void supabase
+        .from('solicitudes')
+        .update({
+          estado,
+          completada_at: estado === 'completada' ? new Date().toISOString() : null,
+        })
+        .eq('id', solicitudId)
+        .then(() => recargarDatos());
+    }
   };
 
   const publicarResena = (datos: NuevaResenaInput) => {
@@ -249,6 +644,21 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
     setSolicitudes((prev) =>
       prev.map((s) => (s.id === datos.solicitudId ? { ...s, tieneResena: true } : s))
     );
+
+    if (usuario && esUUID(datos.solicitudId) && esUUID(datos.prestadorId)) {
+      void supabase
+        .from('resenas')
+        .insert({
+          solicitud_id: datos.solicitudId,
+          prestador_id: datos.prestadorId,
+          cliente_id: usuario.id,
+          estrellas: datos.puntaje,
+          puntualidad: datos.puntualidad,
+          respeto_presupuesto: datos.precioAcordado,
+          comentario: datos.comentario,
+        })
+        .then(() => recargarDatos());
+    }
   };
 
   const obtenerPromedioPrestador = (prestadorId: string) => {
@@ -268,16 +678,28 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
     setPedidos(PEDIDOS_INICIALES);
     setSolicitudes(SOLICITUDES_INICIALES);
     setResenas(RESENAS_INICIALES);
-    localStorage.removeItem(STORAGE_KEY);
   };
 
   return (
     <JobContext.Provider
       value={{
+        cargando,
+        usuario,
+        perfil,
+        esAdmin: perfil?.rol === 'admin',
+        estaLogueado: Boolean(usuario),
         prestadores,
         pedidos,
         solicitudes,
         resenas,
+        modalAuthAbierto,
+        motivoModalAuth,
+        abrirModalAuth,
+        cerrarModalAuth,
+        iniciarSesion,
+        registrarCuentaRapida,
+        cerrarSesion,
+        recargarDatos,
         agregarPrestador,
         cambiarEstadoPrestador,
         toggleVerificarPrestador,

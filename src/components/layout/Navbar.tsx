@@ -3,12 +3,12 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useJob } from '@/context/JobContext';
-import { Wrench } from 'lucide-react';
+import { LogIn, LogOut, Wrench } from 'lucide-react';
 import CompartirAppButton from '@/components/ui/CompartirAppButton';
 
 export default function Navbar() {
   const pathname = usePathname();
-  const { prestadores, solicitudes } = useJob();
+  const { prestadores, solicitudes, estaLogueado, perfil, abrirModalAuth, cerrarSesion } = useJob();
 
   const pendientesAdmin = prestadores.filter((p) => p.activo && p.estado === 'pendiente').length;
   const sinResenaCount = solicitudes.filter(
@@ -37,6 +37,29 @@ export default function Navbar() {
           </Link>
 
           <CompartirAppButton variante="navbar" />
+
+          {estaLogueado ? (
+            <button
+              type="button"
+              onClick={() => void cerrarSesion()}
+              title="Cerrar sesión"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-100"
+            >
+              <span className="max-w-[90px] truncate">
+                {perfil?.nombre?.split(' ')[0] || 'Cuenta'}
+              </span>
+              <LogOut className="h-3.5 w-3.5 text-slate-500" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => abrirModalAuth()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-orange-600"
+            >
+              <LogIn className="h-3.5 w-3.5" />
+              Ingresar
+            </button>
+          )}
         </div>
 
         <nav className="flex items-center gap-1 overflow-x-auto pb-0.5 sm:gap-1.5 sm:pb-0">
