@@ -11,6 +11,7 @@ import {
   FileCheck2,
   Lock,
   LogOut,
+  Mail,
   MapPin,
   MessageCircle,
   ShieldCheck,
@@ -19,11 +20,8 @@ import {
 } from 'lucide-react';
 import { useJob } from '@/context/JobContext';
 import { subirDocumentoDNI, subirImagenMarketplace } from '@/lib/storage';
-import {
-  crearLinkWhatsApp,
-  formatearTelefonoInternacional,
-  WHATSAPP_SOPORTE_KRAVN,
-} from '@/utils/whatsapp';
+
+const EMAIL_SOPORTE = 'soporte@kravn.ar';
 
 export default function PerfilUsuarioPage() {
   const {
@@ -58,7 +56,7 @@ export default function PerfilUsuarioPage() {
     );
   }
 
-  if (!estaLogueado || !perfil) {
+  if (!estaLogueado) {
     return (
       <div className="mx-auto max-w-lg space-y-4 rounded-2xl border border-slate-200 bg-white p-8 text-center">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-950 text-orange-400">
@@ -76,6 +74,14 @@ export default function PerfilUsuarioPage() {
         >
           Ingresar o crear cuenta
         </button>
+      </div>
+    );
+  }
+
+  if (!perfil) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs font-semibold text-slate-500">
+        Sincronizando datos de cuenta...
       </div>
     );
   }
@@ -127,6 +133,10 @@ export default function PerfilUsuarioPage() {
     }
   };
 
+  const asuntoSoporte = encodeURIComponent(
+    `Kravn Job - Consulta / Rectificación de Perfil (${perfil.nombre || perfil.email})`
+  );
+
   return (
     <div className="space-y-6">
       {/* Manifiesto Educativo: Confianza, Ética de Trabajo y Reputación */}
@@ -175,7 +185,7 @@ export default function PerfilUsuarioPage() {
       </section>
 
       <div className="grid gap-6 lg:grid-cols-5">
-        {/* Columna Izquierda: Núcleo Civil Inmutable */}
+        {/* Columna Izquierda: Núcleo Civil Inmutable + Soporte */}
         <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 lg:col-span-2">
           <div className="flex items-center gap-3">
             {perfil.foto_rostro_url ? (
@@ -212,32 +222,33 @@ export default function PerfilUsuarioPage() {
               <span className="font-mono font-bold text-slate-900">{dniEnmascarado}</span>
             </div>
             <div className="flex items-center justify-between">
-           <span className="font-semibold text-slate-500">WhatsApp vinculado:</span>
-           <span className="font-mono font-bold text-slate-900">
-             {perfil.whatsapp ? formatearTelefonoInternacional(perfil.whatsapp) : '—'}
-           </span>
-         </div>
-       </div>
-
-       <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-[11px] leading-relaxed text-amber-950">
-         <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-         <div>
-           <strong>Datos civiles protegidos:</strong> Nombre, DNI y WhatsApp no son editables
-           libremente para garantizar seriedad y evitar cambios de identidad. Si cambiaste de
-           línea o hubo un error,{' '}
-           <a
-             href={crearLinkWhatsApp(
-               WHATSAPP_SOPORTE_KRAVN,
-               `Hola equipo Kravn Job, soy ${perfil.nombre} (DNI ${perfil.dni}) y necesito actualizar un dato de mi perfil.`
-             )}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-bold underline"
-              >
-                pedí revisión al administrador
-              </a>
-              .
+              <span className="font-semibold text-slate-500">WhatsApp vinculado:</span>
+              <span className="font-mono font-bold text-slate-900">{perfil.whatsapp || '—'}</span>
             </div>
+          </div>
+
+          <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-[11px] leading-relaxed text-amber-950">
+            <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+            <div>
+              <strong>Datos civiles protegidos:</strong> Nombre, DNI y WhatsApp no son editables
+              libremente para garantizar seriedad y evitar cambios de identidad. Si necesitás
+              rectificar un dato, escribinos por correo.
+            </div>
+          </div>
+
+          {/* Bloque oficial de Consultas y Soporte */}
+          <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3.5 text-xs">
+            <p className="font-extrabold text-blue-950">Consultas y Soporte</p>
+            <p className="mt-0.5 text-[11px] text-slate-600">
+              Para rectificación de datos, verificación o asistencia técnica:
+            </p>
+            <a
+              href={`mailto:${EMAIL_SOPORTE}?subject=${asuntoSoporte}`}
+              className="mt-2 inline-flex items-center gap-1.5 font-extrabold text-orange-600 hover:text-orange-700 hover:underline"
+            >
+              <Mail className="h-3.5 w-3.5" />
+              {EMAIL_SOPORTE}
+            </a>
           </div>
 
           <button

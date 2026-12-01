@@ -177,19 +177,64 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
     'Creá tu cuenta gratis en 10 segundos para ver tarifas exactas y contactar directo por WhatsApp.'
   );
 
-  const cargarPerfil = useCallback(async (uid: string) => {
-    const { data } = await supabase
-      .from('perfiles')
-      .select(
-        'id, nombre, email, dni, whatsapp, barrio, rol, foto_rostro_url, dni_frente_path, dni_dorso_path, identidad_verificada, puntos_confianza, datos_bloqueados'
-      )
-      .eq('id', uid)
-      .maybeSingle();
+  const cargarPerfil = useCallback(
+    async (uid: string, emailFallback?: string | null, nombreFallback?: string | null) => {
+      const { data, error } = await supabase
+        .from('perfiles')
+        .select('*')
+        .eq('id', uid)
+        .maybeSingle();
 
-    if (data) {
-      setPerfil(data as PerfilUsuario);
-    }
-  }, []);
+      if (data) {
+        setPerfil({
+          id: data.id,
+          nombre: data.nombre ?? nombreFallback ?? null,
+          email: data.email ?? emailFallback ?? null,
+          dni: data.dni ?? null,
+          whatsapp: data.whatsapp ?? null,
+          barrio: data.barrio ?? null,
+          rol: (data.rol as 'vecino' | 'prestador' | 'admin') || 'vecino',
+          foto_rostro_url: data.foto_rostro_url ?? null,
+          dni_frente_path: data.dni_frente_path ?? null,
+          dni_dorso_path: data.dni_dorso_path ?? null,
+          identidad_verificada: Boolean(data.identidad_verificada),
+          puntos_confianza: Number(data.puntos_confianza ?? 30),
+          datos_bloqueados:
+            data.datos_bloqueados !== undefined ? Boolean(data.datos_bloqueados) : true,
+        });
+        return;
+      }
+
+      if (!error) {
+        await supabase.from('perfiles').upsert(
+          {
+            id: uid,
+            nombre: nombreFallback || emailFallback?.split('@')[0] || 'Usuario',
+            email: emailFallback ?? null,
+            rol: 'vecino',
+          },
+          { onConflict: 'id' }
+        );
+      }
+
+      setPerfil({
+        id: uid,
+        nombre: nombreFallback || emailFallback?.split('@')[0] || 'Usuario',
+        email: emailFallback ?? null,
+        dni: null,
+        whatsapp: null,
+        barrio: null,
+        rol: 'vecino',
+        foto_rostro_url: null,
+        dni_frente_path: null,
+        dni_dorso_path: null,
+        identidad_verificada: false,
+        puntos_confianza: 30,
+        datos_bloqueados: true,
+      });
+    },
+    []
+  );
 
   const recargarDatos = useCallback(async () => {
     setCargando(true);
@@ -383,7 +428,7 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
       if (!montado) return;
       const u = data.session?.user ?? null;
       setUsuario(u);
-      if (u) await cargarPerfil(u.id);
+      if (u) await cargarPerfil(u.id, u.email, u.user_metadata?.nombre);
       await recargarDatos();
     });
 
@@ -391,7 +436,7 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
       const u = session?.user ?? null;
       setUsuario(u);
       if (u) {
-        await cargarPerfil(u.id);
+        await cargarPerfil(u.id, u.email, u.user_metadata?.nombre);
       } else {
         setPerfil(null);
       }
