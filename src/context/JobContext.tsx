@@ -71,7 +71,11 @@ export interface PerfilUsuario {
   email: string | null;
   dni: string | null;
   whatsapp: string | null;
+  direccion: string | null;
   barrio: string | null;
+  localidad: string | null;
+  provincia: string | null;
+  pais: string | null;
   rol: 'vecino' | 'prestador' | 'admin';
   foto_rostro_url: string | null;
   dni_frente_path: string | null;
@@ -79,6 +83,7 @@ export interface PerfilUsuario {
   identidad_verificada: boolean;
   puntos_confianza: number;
   datos_bloqueados: boolean;
+  terminos_aceptados_at: string | null;
 }
 
 export interface PrestadorConEstadoAuth extends Prestador {
@@ -104,7 +109,11 @@ interface JobContextType {
   registrarCuentaRapida: (datos: {
     nombre: string;
     dni: string;
+    direccion: string;
     barrio: string;
+    localidad: string;
+    provincia: string;
+    pais: string;
     email: string;
     whatsapp: string;
     password: string;
@@ -112,9 +121,14 @@ interface JobContextType {
     fotoRostroUrl?: string | null;
     dniFrentePath?: string | null;
     dniDorsoPath?: string | null;
+    terminosAceptados: boolean;
   }) => Promise<{ error: string | null }>;
   actualizarVerificacionPerfil: (datos: {
+    direccion?: string;
     barrio?: string;
+    localidad?: string;
+    provincia?: string;
+    pais?: string;
     fotoRostroUrl?: string;
     dniFrentePath?: string;
     dniDorsoPath?: string;
@@ -192,7 +206,11 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
           email: data.email ?? emailFallback ?? null,
           dni: data.dni ?? null,
           whatsapp: data.whatsapp ?? null,
+          direccion: data.direccion ?? null,
           barrio: data.barrio ?? null,
+          localidad: data.localidad ?? 'Oberá',
+          provincia: data.provincia ?? 'Misiones',
+          pais: data.pais ?? 'Argentina',
           rol: (data.rol as 'vecino' | 'prestador' | 'admin') || 'vecino',
           foto_rostro_url: data.foto_rostro_url ?? null,
           dni_frente_path: data.dni_frente_path ?? null,
@@ -201,6 +219,7 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
           puntos_confianza: Number(data.puntos_confianza ?? 30),
           datos_bloqueados:
             data.datos_bloqueados !== undefined ? Boolean(data.datos_bloqueados) : true,
+          terminos_aceptados_at: data.terminos_aceptados_at ?? null,
         });
         return;
       }
@@ -231,6 +250,11 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
         identidad_verificada: false,
         puntos_confianza: 30,
         datos_bloqueados: true,
+        direccion: null, 
+        localidad: 'Oberá', 
+        provincia: 'Misiones', 
+        pais: 'Argentina', 
+        terminos_aceptados_at: null
       });
     },
     []
@@ -466,7 +490,11 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
   const registrarCuentaRapida = async (datos: {
     nombre: string;
     dni: string;
+    direccion: string;
     barrio: string;
+    localidad: string;
+    provincia: string;
+    pais: string;
     email: string;
     whatsapp: string;
     password: string;
@@ -474,6 +502,7 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
     fotoRostroUrl?: string | null;
     dniFrentePath?: string | null;
     dniDorsoPath?: string | null;
+    terminosAceptados: boolean;
   }) => {
     const { error } = await supabase.auth.signUp({
       email: datos.email.trim(),
@@ -482,12 +511,17 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
         data: {
           nombre: datos.nombre.trim(),
           dni: datos.dni.replace(/\D/g, ''),
+          direccion: datos.direccion.trim(),
           barrio: datos.barrio.trim(),
+          localidad: datos.localidad.trim() || 'Oberá',
+          provincia: datos.provincia.trim() || 'Misiones',
+          pais: datos.pais.trim() || 'Argentina',
           whatsapp: datos.whatsapp.trim(),
           rol: datos.rol ?? 'vecino',
           foto_rostro_url: datos.fotoRostroUrl ?? null,
           dni_frente_path: datos.dniFrentePath ?? null,
           dni_dorso_path: datos.dniDorsoPath ?? null,
+          terminos_aceptados: datos.terminosAceptados,
         },
       },
     });
@@ -497,7 +531,11 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
   };
 
   const actualizarVerificacionPerfil = async (datos: {
+    direccion?: string;
     barrio?: string;
+    localidad?: string;
+    provincia?: string;
+    pais?: string;
     fotoRostroUrl?: string;
     dniFrentePath?: string;
     dniDorsoPath?: string;
@@ -505,7 +543,13 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
     if (!usuario) return { error: 'No hay sesión activa.' };
 
     const payload: Record<string, string> = {};
+    if (datos.direccion !== undefined) payload.direccion = datos.direccion.trim();
     if (datos.barrio !== undefined && datos.barrio.trim()) payload.barrio = datos.barrio.trim();
+    if (datos.localidad !== undefined && datos.localidad.trim())
+      payload.localidad = datos.localidad.trim();
+    if (datos.provincia !== undefined && datos.provincia.trim())
+      payload.provincia = datos.provincia.trim();
+    if (datos.pais !== undefined && datos.pais.trim()) payload.pais = datos.pais.trim();
     if (datos.fotoRostroUrl) payload.foto_rostro_url = datos.fotoRostroUrl;
     if (datos.dniFrentePath) payload.dni_frente_path = datos.dniFrentePath;
     if (datos.dniDorsoPath) payload.dni_dorso_path = datos.dniDorsoPath;
@@ -513,7 +557,7 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
     const { error } = await supabase.from('perfiles').update(payload).eq('id', usuario.id);
 
     if (error) return { error: error.message };
-    await cargarPerfil(usuario.id);
+    await cargarPerfil(usuario.id, usuario.email, usuario.user_metadata?.nombre);
     return { error: null };
   };
 

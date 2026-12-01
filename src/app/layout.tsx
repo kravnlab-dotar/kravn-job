@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { JobProvider } from '@/context/JobContext';
 import Navbar from '@/components/layout/Navbar';
+import Link from 'next/link';
 import InstalarAppBanner from '@/components/pwa/InstalarAppBanner';
 import { MuroBlandoModal } from '@/components/auth/MuroBlandoModal';
 
@@ -38,20 +39,36 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Navbar />
           </Suspense>
           <main className="mx-auto max-w-5xl px-4 py-6">{children}</main>
-          <footer className="mt-10 border-t border-slate-200 bg-white py-5 text-center text-xs text-slate-500">
-            <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4">
-              <span>
-                <strong className="text-slate-800">Kravn Job</strong> · Oficios y Servicios Locales Verificados
-              </span>
-              <span>
-                Consultas y Soporte:{' '}
-                <a
-                  href="mailto:soporte@kravn.ar"
-                  className="font-bold text-blue-950 hover:text-orange-600 hover:underline"
+          <footer className="mt-12 border-t border-slate-200 bg-white py-6 text-xs text-slate-500">
+            <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-3 px-4 sm:flex-row">
+              <div>
+                <strong className="text-slate-800">Kravn Job</strong> · Oficios y Servicios Locales
+                Verificados · Oberá, Misiones
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-4">
+                <Link
+                  href="/terminos"
+                  className="font-semibold text-slate-600 hover:text-blue-950 hover:underline"
                 >
-                  soporte@kravn.ar
-                </a>
-              </span>
+                  Términos y Condiciones
+                </Link>
+                <Link
+                  href="/privacidad"
+                  className="font-semibold text-slate-600 hover:text-blue-950 hover:underline"
+                >
+                  Política de Privacidad
+                </Link>
+                <span>
+                  Soporte:{' '}
+                  <a
+                    href="mailto:soporte@kravn.ar"
+                    className="font-bold text-blue-950 hover:text-orange-600 hover:underline"
+                  >
+                    soporte@kravn.ar
+                  </a>
+                </span>
+              </div>
             </div>
           </footer>
           <MuroBlandoModal />

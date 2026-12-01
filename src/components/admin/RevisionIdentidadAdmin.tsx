@@ -36,7 +36,11 @@ interface PerfilRevision {
   email: string | null;
   dni: string | null;
   whatsapp: string | null;
+  direccion: string | null;
   barrio: string | null;
+  localidad: string | null;
+  provincia: string | null;
+  pais: string | null;
   rol: 'vecino' | 'prestador' | 'admin';
   foto_rostro_url: string | null;
   dni_frente_path: string | null;
@@ -44,6 +48,7 @@ interface PerfilRevision {
   identidad_verificada: boolean;
   puntos_confianza: number;
   datos_bloqueados: boolean;
+  terminos_aceptados_at: string | null;
   created_at: string;
 }
 
@@ -85,7 +90,11 @@ export default function RevisionIdentidadAdmin() {
   const [editNombre, setEditNombre] = useState('');
   const [editDni, setEditDni] = useState('');
   const [editWhatsapp, setEditWhatsapp] = useState('');
+  const [editDireccion, setEditDireccion] = useState('');
   const [editBarrio, setEditBarrio] = useState('');
+  const [editLocalidad, setEditLocalidad] = useState('Oberá');
+  const [editProvincia, setEditProvincia] = useState('Misiones');
+  const [editPais, setEditPais] = useState('Argentina');
   const [editRol, setEditRol] = useState<'vecino' | 'prestador' | 'admin'>('vecino');
   const [guardandoEdicion, setGuardandoEdicion] = useState(false);
   const [feedbackEdicion, setFeedbackEdicion] = useState<string | null>(null);
@@ -132,11 +141,14 @@ export default function RevisionIdentidadAdmin() {
     setEditNombre(p.nombre || '');
     setEditDni(p.dni || '');
     setEditWhatsapp(p.whatsapp || '');
+    setEditDireccion(p.direccion || '');
     setEditBarrio(p.barrio || '');
+    setEditLocalidad(p.localidad || 'Oberá');
+    setEditProvincia(p.provincia || 'Misiones');
+    setEditPais(p.pais || 'Argentina');
     setEditRol(p.rol);
     setCargandoDetalle(true);
 
-    // Carga en paralelo: DNI firmado, ficha de prestador vinculada, pedidos y solicitudes
     const [urlFrente, urlDorso, resPrest, resPed, resSol] = await Promise.all([
       p.dni_frente_path ? obtenerUrlFirmadaDNI(p.dni_frente_path) : Promise.resolve(null),
       p.dni_dorso_path ? obtenerUrlFirmadaDNI(p.dni_dorso_path) : Promise.resolve(null),
@@ -185,7 +197,11 @@ export default function RevisionIdentidadAdmin() {
         nombre: editNombre.trim() || null,
         dni: dniLimpio,
         whatsapp: whatsappFormateado,
+        direccion: editDireccion.trim() || null,
         barrio: editBarrio.trim() || null,
+        localidad: editLocalidad.trim() || 'Oberá',
+        provincia: editProvincia.trim() || 'Misiones',
+        pais: editPais.trim() || 'Argentina',
         rol: editRol,
       })
       .eq('id', perfilDetalle.id)
@@ -409,7 +425,8 @@ export default function RevisionIdentidadAdmin() {
                         <strong className="font-mono">
                           {p.whatsapp ? formatearTelefonoInternacional(p.whatsapp) : '—'}
                         </strong>{' '}
-                        · Barrio: {p.barrio || '—'} · Email: {p.email || '—'}
+                        · Zona: {[p.barrio, p.localidad].filter(Boolean).join(', ') || '—'} · Email:{' '}
+                        {p.email || '—'}
                       </p>
                     </div>
                   </div>
@@ -601,15 +618,6 @@ export default function RevisionIdentidadAdmin() {
                       />
                     </div>
                     <div>
-                      <label className="font-bold text-slate-700">Barrio / Zona</label>
-                      <input
-                        type="text"
-                        value={editBarrio}
-                        onChange={(e) => setEditBarrio(e.target.value)}
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5"
-                      />
-                    </div>
-                    <div>
                       <label className="font-bold text-slate-700">Rol de cuenta</label>
                       <select
                         value={editRol}
@@ -622,6 +630,53 @@ export default function RevisionIdentidadAdmin() {
                         <option value="prestador">Prestador de Oficios</option>
                         <option value="admin">Administrador</option>
                       </select>
+                    </div>
+                    <div>
+                      <label className="font-bold text-slate-700">Dirección</label>
+                      <input
+                        type="text"
+                        value={editDireccion}
+                        onChange={(e) => setEditDireccion(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-bold text-slate-700">Barrio / Zona</label>
+                      <input
+                        type="text"
+                        value={editBarrio}
+                        onChange={(e) => setEditBarrio(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5"
+                      />
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 sm:col-span-2">
+                      <div>
+                        <label className="font-bold text-slate-700">Localidad</label>
+                        <input
+                          type="text"
+                          value={editLocalidad}
+                          onChange={(e) => setEditLocalidad(e.target.value)}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-bold text-slate-700">Provincia</label>
+                        <input
+                          type="text"
+                          value={editProvincia}
+                          onChange={(e) => setEditProvincia(e.target.value)}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-bold text-slate-700">País</label>
+                        <input
+                          type="text"
+                          value={editPais}
+                          onChange={(e) => setEditPais(e.target.value)}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -660,19 +715,38 @@ export default function RevisionIdentidadAdmin() {
                     </strong>
                   </div>
                   <div className="flex items-center gap-2">
-                    <MapPin className="h-4 w-4 text-orange-500" />
-                    <span className="text-slate-500">Barrio:</span>
-                    <strong className="text-slate-950">{perfilDetalle.barrio || '—'}</strong>
-                  </div>
-                  <div className="flex items-center gap-2">
                     <Calendar className="h-4 w-4 text-slate-500" />
                     <span className="text-slate-500">Alta:</span>
                     <strong className="text-slate-950">
                       {new Date(perfilDetalle.created_at).toLocaleDateString('es-AR')}
                     </strong>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Sparkles className="h-4 w-4 text-orange-500" />
+                  <div className="flex items-center gap-2 sm:col-span-2">
+                    <MapPin className="h-4 w-4 shrink-0 text-orange-500" />
+                    <span className="text-slate-500">Domicilio:</span>
+                    <strong className="text-slate-950">
+                      {[
+                        perfilDetalle.direccion,
+                        perfilDetalle.barrio,
+                        perfilDetalle.localidad,
+                        perfilDetalle.provincia,
+                        perfilDetalle.pais,
+                      ]
+                        .filter(Boolean)
+                        .join(', ') || '—'}
+                    </strong>
+                  </div>
+                  <div className="flex items-center gap-2 sm:col-span-2">
+                    <BadgeCheck className="h-4 w-4 shrink-0 text-emerald-600" />
+                    <span className="text-slate-500">Términos y Privacidad:</span>
+                    <strong className="text-slate-950">
+                      {perfilDetalle.terminos_aceptados_at
+                        ? `Aceptados el ${new Date(perfilDetalle.terminos_aceptados_at).toLocaleString('es-AR')}`
+                        : 'Registro previo sin marca'}
+                    </strong>
+                  </div>
+                  <div className="flex items-center gap-2 sm:col-span-2">
+                    <Sparkles className="h-4 w-4 shrink-0 text-orange-500" />
                     <span className="text-slate-500">Estado:</span>
                     <strong className="text-slate-950">
                       {perfilDetalle.identidad_verificada ? 'Verificado por Admin' : 'Sin aprobar'}

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
@@ -33,20 +34,25 @@ export function MuroBlandoModal() {
   const [modo, setModo] = useState<'registro' | 'login'>('registro');
   const [pasoRegistro, setPasoRegistro] = useState<1 | 2>(1);
 
-  // Paso 1: Núcleo civil inmutable
+  // Paso 1: Núcleo civil inmutable y ubicación
   const [rol, setRol] = useState<'vecino' | 'prestador'>('vecino');
   const [nombre, setNombre] = useState('');
   const [dni, setDni] = useState('');
+  const [direccion, setDireccion] = useState('');
   const [barrio, setBarrio] = useState('');
+  const [localidad, setLocalidad] = useState('Oberá');
+  const [provincia, setProvincia] = useState('Misiones');
+  const [pais, setPais] = useState('Argentina');
   const [whatsapp, setWhatsapp] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [mostrarPassword, setMostrarPassword] = useState(false);
 
-  // Paso 2: Respaldo visual y documental
+  // Paso 2: Respaldo visual, documental y aceptación legal
   const [fotoRostro, setFotoRostro] = useState<File | null>(null);
   const [dniFrente, setDniFrente] = useState<File | null>(null);
   const [dniDorso, setDniDorso] = useState<File | null>(null);
+  const [aceptoTerminos, setAceptoTerminos] = useState(false);
 
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,13 +67,15 @@ export function MuroBlandoModal() {
     e.preventDefault();
     setError(null);
     if (dniLimpio.length < 7 || dniLimpio.length > 8) {
-   setError('Ingresá un número de DNI válido (7 u 8 dígitos sin puntos).');
-   return;
- }
+      setError('Ingresá un número de DNI válido (7 u 8 dígitos sin puntos).');
+      return;
+    }
     if (!esMovilValidoAR(whatsapp)) {
-   setError('Completá el móvil en formato +54 (cód) número con 10 dígitos totales (sin 0 ni 15).');
-   return;
- }
+      setError(
+        'Completá el móvil en formato +54 (cód) número con 10 dígitos totales (sin 0 ni 15).'
+      );
+      return;
+    }
     setPasoRegistro(2);
   };
 
@@ -91,6 +99,13 @@ export function MuroBlandoModal() {
       return;
     }
 
+    if (!aceptoTerminos) {
+      setError(
+        'Debés aceptar los Términos y Condiciones y la Política de Privacidad para crear tu cuenta.'
+      );
+      return;
+    }
+
     setEnviando(true);
 
     let fotoRostroUrl: string | null = null;
@@ -110,7 +125,11 @@ export function MuroBlandoModal() {
     const res = await registrarCuentaRapida({
       nombre,
       dni: dniLimpio,
+      direccion,
       barrio,
+      localidad,
+      provincia,
+      pais,
       email,
       whatsapp,
       password,
@@ -118,6 +137,7 @@ export function MuroBlandoModal() {
       fotoRostroUrl,
       dniFrentePath,
       dniDorsoPath,
+      terminosAceptados: aceptoTerminos,
     });
 
     setEnviando(false);
@@ -150,18 +170,18 @@ export function MuroBlandoModal() {
           {modo === 'registro'
             ? pasoRegistro === 1
               ? 'Creá tu perfil verificado'
-              : 'Sumá puntos de confianza'
+              : 'Respaldo de identidad y condiciones'
             : 'Ingresá a Kravn Job'}
         </h3>
 
         <p className="mt-1 text-xs leading-relaxed text-slate-300">{motivoModalAuth}</p>
 
-        {modo === 'registro' && (
+        {modo === 'registro' && pasoRegistro === 1 && (
           <div className="mt-2.5 rounded-xl border border-blue-800/60 bg-blue-950/60 px-3 py-2 text-[11px] leading-relaxed text-blue-100">
             En <strong>Kravn Job</strong> cuidamos la{' '}
             <strong>confianza, la ética de trabajo y la reputación real</strong>. Pedimos
-            identidad verificable y fijamos tus datos básicos para proteger tanto a quien abre la
-            puerta de su casa como a quien vive de su oficio.
+            identidad verificable para proteger tanto a quien abre la puerta de su casa como a
+            quien vive de su oficio.
           </div>
         )}
 
@@ -236,7 +256,7 @@ export function MuroBlandoModal() {
             </button>
           </form>
         ) : pasoRegistro === 1 ? (
-          <form onSubmit={avanzarAPaso2} className="mt-4 space-y-2.5">
+          <form onSubmit={avanzarAPaso2} className="mt-3.5 space-y-2.5">
             {/* Rol inicial */}
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -287,19 +307,55 @@ export function MuroBlandoModal() {
               <input
                 type="text"
                 required
-                placeholder="Barrio / Zona (Oberá)"
+                placeholder="Barrio / Zona"
                 value={barrio}
                 onChange={(e) => setBarrio(e.target.value)}
                 className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white placeholder-slate-400 focus:border-orange-500 focus:outline-none"
               />
             </div>
 
+            <input
+              type="text"
+              required
+              placeholder="Dirección (Calle y altura)"
+              value={direccion}
+              onChange={(e) => setDireccion(e.target.value)}
+              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white placeholder-slate-400 focus:border-orange-500 focus:outline-none"
+            />
+
+            <div className="grid grid-cols-3 gap-2">
+              <input
+                type="text"
+                required
+                placeholder="Localidad"
+                value={localidad}
+                onChange={(e) => setLocalidad(e.target.value)}
+                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-white placeholder-slate-400 focus:border-orange-500 focus:outline-none"
+              />
+              <input
+                type="text"
+                required
+                placeholder="Provincia"
+                value={provincia}
+                onChange={(e) => setProvincia(e.target.value)}
+                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-white placeholder-slate-400 focus:border-orange-500 focus:outline-none"
+              />
+              <input
+                type="text"
+                required
+                placeholder="País"
+                value={pais}
+                onChange={(e) => setPais(e.target.value)}
+                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-white placeholder-slate-400 focus:border-orange-500 focus:outline-none"
+              />
+            </div>
+
             <div>
-           <InputMovilAR value={whatsapp} onChange={setWhatsapp} required variante="dark" />
-           <p className="mt-1 px-1 text-[10px] text-slate-400">
-             Formato internacional sin 0 ni 15 · Ej: +54 (3755) 410654
-           </p>
-         </div>
+              <InputMovilAR value={whatsapp} onChange={setWhatsapp} required variante="dark" />
+              <p className="mt-1 px-1 text-[10px] text-slate-400">
+                Móvil sin 0 ni 15 · Ej: +54 (3755) 410654
+              </p>
+            </div>
 
             <input
               type="email"
@@ -332,7 +388,7 @@ export function MuroBlandoModal() {
 
             <p className="flex items-start gap-1.5 rounded-lg bg-slate-950/90 px-3 py-2 text-[11px] text-slate-400">
               <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-orange-400" />
-              Tu DNI es privado y nunca se publica. Nombre, DNI y WhatsApp quedan fijados para evitar perfiles falsos.
+              Tu DNI y dirección exacta son privados. Nombre, DNI y WhatsApp quedan fijados para evitar perfiles falsos.
             </p>
 
             {error && <p className="rounded-lg bg-red-500/15 px-3 py-2 text-xs text-red-300">{error}</p>}
@@ -364,11 +420,11 @@ export function MuroBlandoModal() {
               </div>
             </div>
 
-            {/* Foto de rostro (Opcional +20 pts) */}
+            {/* Foto de perfil / rostro (Opcional +20 pts) */}
             <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-700 bg-slate-950 p-3 transition hover:border-orange-500">
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-white">Foto de rostro (Selfie)</span>
+                  <span className="text-xs font-bold text-white">Foto de perfil / rostro</span>
                   <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-300">
                     +20 pts · Opcional
                   </span>
@@ -451,6 +507,37 @@ export function MuroBlandoModal() {
               </div>
             </div>
 
+            {/* Aceptación explícita estilo Mercado Libre */}
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-700 bg-slate-950/90 p-3 text-[11px] leading-relaxed text-slate-300">
+              <input
+                type="checkbox"
+                checked={aceptoTerminos}
+                onChange={(e) => setAceptoTerminos(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-600 accent-orange-500"
+              />
+              <span>
+                Declaro ser mayor de 18 años y acepto los{' '}
+                <Link
+                  href="/terminos"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-bold text-orange-400 underline hover:text-orange-300"
+                >
+                  Términos y Condiciones
+                </Link>{' '}
+                y autorizo el tratamiento de mis datos de acuerdo a la{' '}
+                <Link
+                  href="/privacidad"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-bold text-orange-400 underline hover:text-orange-300"
+                >
+                  Política de Privacidad
+                </Link>
+                .
+              </span>
+            </label>
+
             {error && <p className="rounded-lg bg-red-500/15 px-3 py-2 text-xs text-red-300">{error}</p>}
 
             <div className="flex gap-2 pt-1">
@@ -464,8 +551,8 @@ export function MuroBlandoModal() {
               </button>
               <button
                 type="submit"
-                disabled={enviando}
-                className="flex-1 rounded-xl bg-orange-500 py-2.5 text-xs font-extrabold text-white transition hover:bg-orange-600 disabled:opacity-60"
+                disabled={enviando || !aceptoTerminos}
+                className="flex-1 rounded-xl bg-orange-500 py-2.5 text-xs font-extrabold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {enviando ? 'Guardando perfil...' : `Finalizar con ${puntosEstimados} pts y entrar`}
               </button>
