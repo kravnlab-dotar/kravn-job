@@ -2,27 +2,6 @@ import { Rubro } from '@/types/marketplace';
 
 export const RUBROS: Rubro[] = [
   {
-    id: 'electricidad',
-    nombre: 'Electricidad',
-    descripcion: 'Instalaciones domiciliarias, tableros, disyuntores, luminarias y urgencias.',
-    icono: 'Zap',
-    ejemploPack: 'Cambio de disyuntor o térmica',
-  },
-  {
-    id: 'jardineria',
-    nombre: 'Jardinería y Poda',
-    descripcion: 'Corte de pasto, desmalezado, poda de árboles y mantenimiento de patios.',
-    icono: 'Trees',
-    ejemploPack: 'Corte de terreno estándar 10x30',
-  },
-  {
-    id: 'plomeria',
-    nombre: 'Plomería y Gas',
-    descripcion: 'Pérdidas de agua, termotanques, limpieza de tanques, grifería y destapes.',
-    icono: 'Wrench',
-    ejemploPack: 'Reparación de pérdida / cambio de cuerito o flexible',
-  },
-  {
     id: 'aires',
     nombre: 'Aire Acondicionado',
     descripcion: 'Instalación, limpieza profunda, carga de gas y reparación de equipos Split.',
@@ -35,13 +14,6 @@ export const RUBROS: Rubro[] = [
     descripcion: 'Revoques, humedad, pintura interior/exterior, colocación de cerámicos y durlock.',
     icono: 'Hammer',
     ejemploPack: 'Jornada de arreglos y pintura puntual',
-  },
-  {
-    id: 'herreria',
-    nombre: 'Herrería y Soldadura',
-    descripcion: 'Rejas, portones, reparaciones de bisagras, estructuras metálicas y techos.',
-    icono: 'Flame',
-    ejemploPack: 'Soldadura y ajuste de portón o reja a domicilio',
   },
   {
     id: 'carpinteria',
@@ -58,11 +30,11 @@ export const RUBROS: Rubro[] = [
     ejemploPack: 'Apertura de puerta domiciliaria',
   },
   {
-    id: 'limpieza',
-    nombre: 'Limpieza y Mantenimiento',
-    descripcion: 'Limpieza profunda de hogares, post-obra, vidrios y mantenimiento general.',
-    icono: 'Sparkles',
-    ejemploPack: 'Módulo de 4 horas de limpieza general',
+    id: 'electricidad',
+    nombre: 'Electricidad',
+    descripcion: 'Instalaciones domiciliarias, tableros, disyuntores, luminarias y urgencias.',
+    icono: 'Zap',
+    ejemploPack: 'Cambio de disyuntor o térmica',
   },
   {
     id: 'fletes',
@@ -70,5 +42,33 @@ export const RUBROS: Rubro[] = [
     descripcion: 'Traslados locales, retiro de materiales, mudanzas chicas y repartos.',
     icono: 'Truck',
     ejemploPack: 'Flete urbano dentro del radio de la ciudad',
+  },
+  {
+    id: 'herreria',
+    nombre: 'Herrería y Soldadura',
+    descripcion: 'Rejas, portones, reparaciones de bisagras, estructuras metálicas y techos.',
+    icono: 'Flame',
+    ejemploPack: 'Soldadura y ajuste de portón o reja a domicilio',
+  },
+  {
+    id: 'jardineria',
+    nombre: 'Jardinería y Poda',
+    descripcion: 'Corte de pasto, desmalezado, poda de árboles y mantenimiento de patios.',
+    icono: 'Trees',
+    ejemploPack: 'Corte de terreno estándar 10x30',
+  },
+  {
+    id: 'limpieza',
+    nombre: 'Limpieza y Mantenimiento',
+    descripcion: 'Limpieza profunda de hogares, post-obra, vidrios y mantenimiento general.',
+    icono: 'Sparkles',
+    ejemploPack: 'Módulo de 4 horas de limpieza general',
+  },
+  {
+    id: 'plomeria',
+    nombre: 'Plomería y Gas',
+    descripcion: 'Pérdidas de agua, termotanques, limpieza de tanques, grifería y destapes.',
+    icono: 'Wrench',
+    ejemploPack: 'Reparación de pérdida / cambio de cuerito o flexible',
   },
 ];

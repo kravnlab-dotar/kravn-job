@@ -23,7 +23,12 @@ export interface RubroDB {
   nombre: string;
   descripcion_corta: string | null;
   activo: boolean;
-  orden: number;
+}
+
+function ordenarRubrosES<T extends { nombre: string }>(lista: T[]): T[] {
+  return [...lista].sort((a, b) =>
+    a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' })
+  );
 }
 
 export default function GestionRubrosAdmin() {
@@ -43,7 +48,6 @@ export default function GestionRubrosAdmin() {
   const [editId, setEditId] = useState<string | null>(null);
   const [editNombre, setEditNombre] = useState('');
   const [editDesc, setEditDesc] = useState('');
-  const [editOrden, setEditOrden] = useState<number>(0);
 
   const cargarRubros = useCallback(async () => {
     setCargando(true);
@@ -51,37 +55,27 @@ export default function GestionRubrosAdmin() {
 
     const { data, error } = await supabase
       .from('rubros')
-      .select('id, nombre, descripcion_corta, activo, orden')
-      .order('orden', { ascending: true })
+      .select('id, nombre, descripcion_corta, activo')
       .order('nombre', { ascending: true });
+
+    const baseOrdenada = ordenarRubrosES(
+      RUBROS.map((r) => ({
+        id: r.id,
+        nombre: r.nombre,
+        descripcion_corta: r.descripcion,
+        activo: true,
+      }))
+    );
 
     if (error) {
       setErrorMsg(`No se pudo leer la tabla rubros: ${error.message}`);
-      // Muestra los rubros locales como referencia visual
-      setRubros(
-        RUBROS.map((r, idx) => ({
-          id: r.id,
-          nombre: r.nombre,
-          descripcion_corta: r.descripcion,
-          activo: true,
-          orden: idx + 1,
-        }))
-      );
+      setRubros(baseOrdenada);
       setTablaVaciaEnDB(true);
     } else if (data && data.length > 0) {
-      setRubros(data as RubroDB[]);
+      setRubros(ordenarRubrosES(data as RubroDB[]));
       setTablaVaciaEnDB(false);
     } else {
-      // Tabla existe pero está vacía: mostramos los base como referencia
-      setRubros(
-        RUBROS.map((r, idx) => ({
-          id: r.id,
-          nombre: r.nombre,
-          descripcion_corta: r.descripcion,
-          activo: true,
-          orden: idx + 1,
-        }))
-      );
+      setRubros(baseOrdenada);
       setTablaVaciaEnDB(true);
     }
 
@@ -99,7 +93,8 @@ export default function GestionRubrosAdmin() {
     setErrorMsg(null);
     setOkMsg(null);
 
-    const payload = RUBROS.map((r, idx) => ({
+    const baseOrdenada = ordenarRubrosES(RUBROS);
+    const payload = baseOrdenada.map((r, idx) => ({
       id: r.id,
       nombre: r.nombre,
       descripcion_corta: r.descripcion,
@@ -115,7 +110,7 @@ export default function GestionRubrosAdmin() {
       return;
     }
 
-    setOkMsg('Rubros base sincronizados en la base de datos.');
+    setOkMsg('Rubros base sincronizados en orden alfabético.');
     await cargarRubros();
     await recargarDatos();
   };
@@ -140,15 +135,12 @@ export default function GestionRubrosAdmin() {
       return;
     }
 
-    const siguienteOrden =
-      rubros.length > 0 ? Math.max(...rubros.map((r) => r.orden)) + 1 : 1;
-
     const { error } = await supabase.from('rubros').insert({
       id: slugId,
       nombre: nuevoNombre.trim(),
       descripcion_corta: nuevaDesc.trim() || null,
       activo: true,
-      orden: siguienteOrden,
+      orden: 0,
     });
 
     setGuardandoNuevo(false);
@@ -169,7 +161,6 @@ export default function GestionRubrosAdmin() {
     setEditId(r.id);
     setEditNombre(r.nombre);
     setEditDesc(r.descripcion_corta || '');
-    setEditOrden(r.orden);
     setErrorMsg(null);
     setOkMsg(null);
   };
@@ -183,7 +174,6 @@ export default function GestionRubrosAdmin() {
       .update({
         nombre: editNombre.trim(),
         descripcion_corta: editDesc.trim() || null,
-        orden: Number(editOrden) || 0,
       })
       .eq('id', id);
 
@@ -226,7 +216,7 @@ export default function GestionRubrosAdmin() {
               Gestión de Etiquetas y Rubros ({rubros.length})
             </h2>
             <p className="text-xs text-slate-500">
-              Consultá las etiquetas existentes, agregá nuevos oficios o pausá categorías.
+              Ordenados alfabéticamente (A–Z) en todos los selectores de la plataforma.
             </p>
           </div>
         </div>
@@ -297,10 +287,10 @@ export default function GestionRubrosAdmin() {
         </p>
       )}
 
-      {/* Listado de referencia de rubros existentes */}
+      {/* Listado alfabético de referencia */}
       <div className="space-y-2">
         <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
-          Rubros existentes (Referencia actual)
+          Rubros existentes (Orden alfabético A–Z)
         </p>
 
         {cargando ? (
@@ -321,21 +311,12 @@ export default function GestionRubrosAdmin() {
                 >
                   {enEdicion ? (
                     <div className="flex-1 space-y-1.5">
-                      <div className="flex gap-1.5">
-                        <input
-                          type="number"
-                          value={editOrden}
-                          onChange={(e) => setEditOrden(Number(e.target.value))}
-                          title="Orden"
-                          className="w-14 rounded border border-slate-300 px-2 py-1 text-xs"
-                        />
-                        <input
-                          type="text"
-                          value={editNombre}
-                          onChange={(e) => setEditNombre(e.target.value)}
-                          className="flex-1 rounded border border-slate-300 px-2 py-1 font-bold"
-                        />
-                      </div>
+                      <input
+                        type="text"
+                        value={editNombre}
+                        onChange={(e) => setEditNombre(e.target.value)}
+                        className="w-full rounded border border-slate-300 px-2 py-1 font-bold"
+                      />
                       <input
                         type="text"
                         value={editDesc}
@@ -364,9 +345,6 @@ export default function GestionRubrosAdmin() {
                     <>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
-                          <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-500">
-                            #{r.orden}
-                          </span>
                           <span className="truncate font-extrabold text-slate-950">{r.nombre}</span>
                           <span className="font-mono text-[10px] text-slate-400">({r.id})</span>
                         </div>

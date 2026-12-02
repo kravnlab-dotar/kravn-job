@@ -188,7 +188,9 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
   const [pedidos, setPedidos] = useState<PedidoAbierto[]>(PEDIDOS_INICIALES);
   const [solicitudes, setSolicitudes] = useState<Solicitud[]>(SOLICITUDES_INICIALES);
   const [resenas, setResenas] = useState<Resena[]>(RESENAS_INICIALES);
-  const [rubros, setRubros] = useState<Rubro[]>(RUBROS);
+  const [rubros, setRubros] = useState<Rubro[]>(() =>
+  [...RUBROS].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }))
+);
 
   const [modalAuthAbierto, setModalAuthAbierto] = useState(false);
   const [motivoModalAuth, setMotivoModalAuth] = useState(
@@ -273,28 +275,32 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
       supabase.from('pedidos_abiertos_publico').select('*').order('created_at', { ascending: false }),
       supabase.from('resenas').select('*').order('created_at', { ascending: false }),
       supabase
-        .from('rubros')
-        .select('*')
-        .eq('activo', true)
-        .order('orden', { ascending: true })
-        .order('nombre', { ascending: true }),
-    ]);
+     .from('rubros')
+     .select('*')
+     .eq('activo', true)
+     .order('nombre', { ascending: true }),
+ ]);
 
-    if (resRubros.data && resRubros.data.length > 0) {
-      const mapaBase = new Map(RUBROS.map((r) => [r.id, r]));
-      setRubros(
-        resRubros.data.map((r) => {
-          const base = mapaBase.get(r.id);
-          return {
-            id: r.id,
-            nombre: r.nombre,
-            descripcion: r.descripcion_corta || base?.descripcion || '',
-            icono: base?.icono || 'Wrench',
-            ejemploPack: base?.ejemploPack || 'Servicio estándar a domicilio',
-          };
-        })
-      );
-    }
+ if (resRubros.data && resRubros.data.length > 0) {
+   const mapaBase = new Map(RUBROS.map((r) => [r.id, r]));
+   const ordenados = resRubros.data
+     .map((r) => {
+       const base = mapaBase.get(r.id);
+       return {
+         id: r.id,
+         nombre: r.nombre,
+         descripcion: r.descripcion_corta || base?.descripcion || '',
+         icono: base?.icono || 'Wrench',
+         ejemploPack: base?.ejemploPack || 'Servicio estándar a domicilio',
+       };
+     })
+     .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }));
+   setRubros(ordenados);
+ } else {
+   setRubros(
+     [...RUBROS].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }))
+   );
+ }
 
     const { data: sessionData } = await supabase.auth.getSession();
     const userActual = sessionData.session?.user ?? null;
