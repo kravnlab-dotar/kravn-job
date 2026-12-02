@@ -524,6 +524,13 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let montado = true;
 
+    if (typeof window !== 'undefined') {
+      const refParam = new URLSearchParams(window.location.search).get('ref');
+      if (refParam && refParam.trim()) {
+        sessionStorage.setItem('kravn_qr_ref', refParam.trim().slice(0, 80));
+      }
+    }
+
     supabase.auth.getSession().then(async ({ data }) => {
       if (!montado) return;
       const u = data.session?.user ?? null;
@@ -585,6 +592,9 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
         ? `${window.location.origin}/perfil`
         : 'https://job.kravn.ar/perfil';
 
+    const origenRef =
+      typeof window !== 'undefined' ? sessionStorage.getItem('kravn_qr_ref') : null;
+
     const { data, error } = await supabase.auth.signUp({
       email: datos.email.trim(),
       password: datos.password,
@@ -604,6 +614,7 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
           dni_frente_path: datos.dniFrentePath ?? null,
           dni_dorso_path: datos.dniDorsoPath ?? null,
           terminos_aceptados: datos.terminosAceptados,
+          origen_ref: origenRef,
         },
       },
     });
