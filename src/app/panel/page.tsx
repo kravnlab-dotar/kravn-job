@@ -13,6 +13,7 @@ import RevisionIdentidadAdmin from '@/components/admin/RevisionIdentidadAdmin';
 import GestionRubrosAdmin from '@/components/admin/GestionRubrosAdmin';
 import GestionSponsorsAdmin from '@/components/admin/GestionSponsorsAdmin';
 import GeneradorQRAdmin from '@/components/admin/GeneradorQRAdmin';
+import EstadisticasQRAdmin from '@/components/admin/EstadisticasQRAdmin';
 
 export default function PanelAdminPage() {
   const {
@@ -104,6 +105,9 @@ export default function PanelAdminPage() {
 
       {/* Kit QR para calcos, tarjetas y difusión física en comercios */}
       <GeneradorQRAdmin />
+
+      {/* Estadísticas de escaneos y registros por punto QR */}
+      <EstadisticasQRAdmin />
 
       {/* Gestión de Prestadores */}
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">

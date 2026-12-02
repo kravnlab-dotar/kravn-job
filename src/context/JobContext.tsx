@@ -527,7 +527,17 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
     if (typeof window !== 'undefined') {
       const refParam = new URLSearchParams(window.location.search).get('ref');
       if (refParam && refParam.trim()) {
-        sessionStorage.setItem('kravn_qr_ref', refParam.trim().slice(0, 80));
+        const cleanRef = refParam.trim().toLowerCase().slice(0, 80);
+        sessionStorage.setItem('kravn_qr_ref', cleanRef);
+
+        const claveLog = `kravn_qr_logged_${cleanRef}`;
+        if (!sessionStorage.getItem(claveLog)) {
+          sessionStorage.setItem(claveLog, '1');
+          void supabase.from('qr_escaneos').insert({
+            ref_slug: cleanRef,
+            ruta: window.location.pathname || '/',
+          });
+        }
       }
     }
 
