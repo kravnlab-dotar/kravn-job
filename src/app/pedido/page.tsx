@@ -5,8 +5,10 @@ import {
   CheckCircle2,
   Clock,
   Flame,
+  Lock,
   MapPin,
   Megaphone,
+  Phone,
   UserCheck,
   Users,
 } from 'lucide-react';
@@ -24,6 +26,7 @@ export default function PedidoAbiertoPage() {
     postularAPedido,
     rubros,
     perfil,
+    esAdmin,
     estaLogueado,
     abrirModalAuth,
   } = useJob();
@@ -52,7 +55,7 @@ export default function PedidoAbiertoPage() {
       setClienteNombre((prev) => prev || perfil.nombre || '');
     }
     if (perfil.whatsapp) {
-      setClienteWhatsapp((prev) => prev || formatearTelefonoInternacional(perfil.whatsapp || ''));
+      setClienteWhatsapp(formatearTelefonoInternacional(perfil.whatsapp));
     }
     if (perfil.barrio || perfil.localidad) {
       const zonaPerfil = [perfil.barrio, perfil.localidad].filter(Boolean).join(', ');
@@ -60,16 +63,23 @@ export default function PedidoAbiertoPage() {
     }
   }, [perfil]);
 
+  const movilCuentaFijo =
+    estaLogueado && !esAdmin && perfil?.whatsapp
+      ? formatearTelefonoInternacional(perfil.whatsapp)
+      : null;
+
   const handlePublicar = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorForm(null);
+
+    const telefonoFinal = movilCuentaFijo || clienteWhatsapp;
 
     if (!titulo.trim() || !barrioZona.trim() || !clienteNombre.trim()) {
       setErrorForm('Completá el título del trabajo, tu barrio y tu nombre.');
       return;
     }
 
-    if (!esMovilValidoAR(clienteWhatsapp)) {
+    if (!esMovilValidoAR(telefonoFinal)) {
       setErrorForm(
         'Completá tu móvil en formato +54 (cód) número con 10 dígitos totales (sin 0 ni 15).'
       );
@@ -83,7 +93,7 @@ export default function PedidoAbiertoPage() {
       barrioZona: barrioZona.trim(),
       urgencia,
       clienteNombre: clienteNombre.trim(),
-      clienteWhatsapp: formatearTelefonoInternacional(clienteWhatsapp),
+      clienteWhatsapp: formatearTelefonoInternacional(telefonoFinal),
     });
 
     setTitulo('');
@@ -257,15 +267,31 @@ export default function PedidoAbiertoPage() {
 
               <div>
                 <label className="mb-1 block text-xs font-bold text-slate-700">Tu WhatsApp</label>
-                <InputMovilAR
-                  value={clienteWhatsapp}
-                  onChange={setClienteWhatsapp}
-                  required
-                  variante="light"
-                />
-                <p className="mt-1 text-[10px] text-slate-500">
-                  Sin 0 ni 15 · Ej: +54 (3755) 412345
-                </p>
+                {movilCuentaFijo ? (
+                  <div className="flex items-center justify-between rounded-xl border border-blue-200 bg-blue-50/70 px-3 py-2.5 text-xs">
+                    <span className="inline-flex items-center gap-1.5 font-mono font-extrabold text-blue-950">
+                      <Phone className="h-3.5 w-3.5 text-emerald-600" />
+                      {movilCuentaFijo}
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded bg-blue-950 px-2 py-0.5 text-[10px] font-bold text-white">
+                      <Lock className="h-2.5 w-2.5 text-orange-400" />
+                      De tu cuenta
+                    </span>
+                  </div>
+                ) : (
+                  <>
+                    <InputMovilAR
+                      key={perfil?.whatsapp || 'manual'}
+                      value={clienteWhatsapp}
+                      onChange={setClienteWhatsapp}
+                      required
+                      variante="light"
+                    />
+                    <p className="mt-1 text-[10px] text-slate-500">
+                      Sin 0 ni 15 · Ej: +54 (3755) 412345
+                    </p>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -349,7 +375,6 @@ export default function PedidoAbiertoPage() {
         </div>
       </div>
 
-      {/* Banner Sponsor Comercial Local #2 */}
       <SponsorBanner indice={1} />
     </div>
   );

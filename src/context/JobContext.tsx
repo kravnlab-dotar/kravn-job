@@ -79,6 +79,7 @@ export interface PerfilUsuario {
   provincia: string | null;
   pais: string | null;
   rol: 'vecino' | 'prestador' | 'admin';
+  rubro_oficio: string | null;
   foto_rostro_url: string | null;
   dni_frente_path: string | null;
   dni_dorso_path: string | null;
@@ -132,6 +133,7 @@ interface JobContextType {
     localidad?: string;
     provincia?: string;
     pais?: string;
+    rubroOficio?: string;
     fotoRostroUrl?: string;
     dniFrentePath?: string;
     dniDorsoPath?: string;
@@ -218,6 +220,7 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
           provincia: data.provincia ?? 'Misiones',
           pais: data.pais ?? 'Argentina',
           rol: (data.rol as 'vecino' | 'prestador' | 'admin') || 'vecino',
+          rubro_oficio: data.rubro_oficio ?? null,
           foto_rostro_url: data.foto_rostro_url ?? null,
           dni_frente_path: data.dni_frente_path ?? null,
           dni_dorso_path: data.dni_dorso_path ?? null,
@@ -231,16 +234,25 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (!error) {
-        await supabase.from('perfiles').upsert(
-          {
-            id: uid,
-            nombre: nombreFallback || emailFallback?.split('@')[0] || 'Usuario',
-            email: emailFallback ?? null,
-            rol: 'vecino',
-          },
-          { onConflict: 'id' }
-        );
-      }
+     const { data: authData } = await supabase.auth.getUser();
+     const meta = authData.user?.user_metadata ?? {};
+     await supabase.from('perfiles').upsert(
+       {
+         id: uid,
+         nombre: meta.nombre || nombreFallback || emailFallback?.split('@')[0] || 'Usuario',
+         email: emailFallback ?? null,
+         dni: meta.dni ? String(meta.dni).replace(/\D/g, '') : null,
+         whatsapp: meta.whatsapp ? String(meta.whatsapp) : null,
+         direccion: meta.direccion ? String(meta.direccion) : null,
+         barrio: meta.barrio ? String(meta.barrio) : null,
+         localidad: meta.localidad ? String(meta.localidad) : 'Oberá',
+         provincia: meta.provincia ? String(meta.provincia) : 'Misiones',
+         pais: meta.pais ? String(meta.pais) : 'Argentina',
+         rol: (meta.rol as 'vecino' | 'prestador' | 'admin') || 'vecino',
+       },
+       { onConflict: 'id' }
+     );
+   }
 
       setPerfil({
         id: uid,
@@ -250,6 +262,7 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
         whatsapp: null,
         barrio: null,
         rol: 'vecino',
+        rubro_oficio: null,
         foto_rostro_url: null,
         dni_frente_path: null,
         dni_dorso_path: null,
@@ -588,6 +601,7 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
     localidad?: string;
     provincia?: string;
     pais?: string;
+    rubroOficio?: string;
     fotoRostroUrl?: string;
     dniFrentePath?: string;
     dniDorsoPath?: string;
@@ -602,6 +616,7 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
     if (datos.provincia !== undefined && datos.provincia.trim())
       payload.provincia = datos.provincia.trim();
     if (datos.pais !== undefined && datos.pais.trim()) payload.pais = datos.pais.trim();
+    if (datos.rubroOficio !== undefined) payload.rubro_oficio = datos.rubroOficio.trim();
     if (datos.fotoRostroUrl) payload.foto_rostro_url = datos.fotoRostroUrl;
     if (datos.dniFrentePath) payload.dni_frente_path = datos.dniFrentePath;
     if (datos.dniDorsoPath) payload.dni_dorso_path = datos.dniDorsoPath;
@@ -609,6 +624,14 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
     const { error } = await supabase.from('perfiles').update(payload).eq('id', usuario.id);
 
     if (error) return { error: error.message };
+
+    if (datos.rubroOficio && datos.rubroOficio.trim()) {
+      await supabase
+        .from('prestadores')
+        .update({ rubro: datos.rubroOficio.trim() })
+        .eq('user_id', usuario.id);
+    }
+
     await cargarPerfil(usuario.id, usuario.email, usuario.user_metadata?.nombre);
     return { error: null };
   };

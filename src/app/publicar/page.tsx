@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { CheckCircle2, Plus, ShieldCheck, Trash2, UserCheck } from 'lucide-react';
+import { CheckCircle2, Lock, Phone, Plus, ShieldCheck, Trash2, UserCheck } from 'lucide-react';
 import { useJob } from '@/context/JobContext';
 import { RUBROS } from '@/data/rubros';
 import { Prestador } from '@/types/marketplace';
@@ -19,7 +19,7 @@ interface PackDraft {
 }
 
 export default function PublicarPerfilPage() {
-  const { agregarPrestador, rubros, perfil, estaLogueado, abrirModalAuth } = useJob();
+  const { agregarPrestador, rubros, perfil, esAdmin, estaLogueado, abrirModalAuth } = useJob();
 
   const listaRubros = rubros.length > 0 ? rubros : RUBROS;
 
@@ -45,27 +45,35 @@ export default function PublicarPerfilPage() {
 
   const [prestadorCreado, setPrestadorCreado] = useState<Prestador | null>(null);
 
-  // Mantiene rubroId sincronizado si cambian las etiquetas desde Admin
   useEffect(() => {
     if (listaRubros.length > 0 && !listaRubros.some((r) => r.id === rubroId)) {
       setRubroId(listaRubros[0].id);
     }
   }, [listaRubros, rubroId]);
 
-  // Autocompleta datos desde el perfil logueado sin pisar ediciones manuales
+  // Establece datos desde la cuenta del usuario (excepto si es Admin cargando un tercero)
   useEffect(() => {
-    if (!perfil) return;
+    if (!perfil || esAdmin) return;
+
+    if (perfil.rubro_oficio && listaRubros.some((r) => r.id === perfil.rubro_oficio)) {
+      setRubroId(perfil.rubro_oficio);
+    }
     if (perfil.nombre) {
       setNombre((prev) => prev || perfil.nombre || '');
     }
     if (perfil.whatsapp) {
-      setWhatsapp((prev) => prev || formatearTelefonoInternacional(perfil.whatsapp || ''));
+      setWhatsapp(formatearTelefonoInternacional(perfil.whatsapp));
     }
     if (perfil.barrio || perfil.localidad) {
       const zonaPerfil = [perfil.barrio, perfil.localidad].filter(Boolean).join(', ');
       setBarrioZona((prev) => prev || zonaPerfil);
     }
-  }, [perfil]);
+  }, [perfil, esAdmin]);
+
+  const movilCuentaFijo =
+    estaLogueado && !esAdmin && perfil?.whatsapp
+      ? formatearTelefonoInternacional(perfil.whatsapp)
+      : null;
 
   const agregarFilaPack = () => {
     if (packs.length >= 3) return;
@@ -95,14 +103,16 @@ export default function PublicarPerfilPage() {
     e.preventDefault();
     setErrorForm(null);
 
+    const telefonoFinal = movilCuentaFijo || whatsapp;
+
     if (!nombre.trim() || !barrioZona.trim() || !descripcion.trim()) {
       setErrorForm('Completá tu nombre, zona de trabajo y descripción de experiencia.');
       return;
     }
 
-    if (!esMovilValidoAR(whatsapp)) {
+    if (!esMovilValidoAR(telefonoFinal)) {
       setErrorForm(
-        'Completá tu móvil en formato +54 (cód) número con 10 dígitos totales (sin 0 ni 15).'
+        'Completá el móvil en formato +54 (cód) número con 10 dígitos totales (sin 0 ni 15).'
       );
       return;
     }
@@ -123,7 +133,7 @@ export default function PublicarPerfilPage() {
       nombre: nombre.trim(),
       rubroId,
       barrioZona: barrioZona.trim(),
-      whatsapp: formatearTelefonoInternacional(whatsapp),
+      whatsapp: formatearTelefonoInternacional(telefonoFinal),
       descripcion: descripcion.trim(),
       valorVisita: montoVisita,
       textoVisita:
@@ -166,12 +176,21 @@ export default function PublicarPerfilPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Link
-            href="/perfil"
-            className="rounded-xl bg-blue-950 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-blue-900"
-          >
-            Ver mi perfil y puntos de confianza
-          </Link>
+          {esAdmin ? (
+            <Link
+              href="/panel"
+              className="rounded-xl bg-orange-500 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-orange-600"
+            >
+              Ir al Panel Admin para aprobarlo
+            </Link>
+          ) : (
+            <Link
+              href="/perfil"
+              className="rounded-xl bg-blue-950 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-blue-900"
+            >
+              Ver mi perfil y puntos de confianza
+            </Link>
+          )}
           <Link
             href="/"
             className="rounded-xl border border-slate-300 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
@@ -201,8 +220,16 @@ export default function PublicarPerfilPage() {
           <div className="flex items-center gap-2">
             <UserCheck className="h-4 w-4 shrink-0 text-emerald-700" />
             <span>
-              Publicando con la cuenta verificada de <strong>{perfil.nombre}</strong> (
-              {perfil.puntos_confianza} pts de confianza).
+              {esAdmin ? (
+                <>
+                  Modo <strong>Administrador</strong>: cargando ficha de oficio manual.
+                </>
+              ) : (
+                <>
+                  Publicando con la cuenta verificada de <strong>{perfil.nombre}</strong> (
+                  {perfil.puntos_confianza} pts de confianza).
+                </>
+              )}
             </span>
           </div>
           <Link href="/perfil" className="shrink-0 font-bold underline">
@@ -268,10 +295,37 @@ export default function PublicarPerfilPage() {
             <label className="mb-1 block text-xs font-bold text-slate-700">
               WhatsApp de contacto
             </label>
-            <InputMovilAR value={whatsapp} onChange={setWhatsapp} required variante="light" />
-            <p className="mt-1 text-[10px] text-slate-500">
-              Sin 0 ni 15 · Ej: +54 (3755) 412890
-            </p>
+
+            {movilCuentaFijo ? (
+              <div className="space-y-1">
+                <div className="flex items-center justify-between rounded-xl border border-blue-200 bg-blue-50/70 px-3 py-2.5 text-xs">
+                  <span className="inline-flex items-center gap-1.5 font-mono font-extrabold text-blue-950">
+                    <Phone className="h-3.5 w-3.5 text-emerald-600" />
+                    {movilCuentaFijo}
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded bg-blue-950 px-2 py-0.5 text-[10px] font-bold text-white">
+                    <Lock className="h-2.5 w-2.5 text-orange-400" />
+                    De tu cuenta
+                  </span>
+                </div>
+                <p className="text-[10px] text-slate-500">
+                  Vinculado a tu perfil verificado para mayor confianza.
+                </p>
+              </div>
+            ) : (
+              <>
+                <InputMovilAR
+                  key={perfil?.whatsapp || 'manual'}
+                  value={whatsapp}
+                  onChange={setWhatsapp}
+                  required
+                  variante="light"
+                />
+                <p className="mt-1 text-[10px] text-slate-500">
+                  Sin 0 ni 15 · Ej: +54 (3755) 412890
+                </p>
+              </>
+            )}
           </div>
 
           <div>

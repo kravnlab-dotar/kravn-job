@@ -18,10 +18,12 @@ import {
   MessageCircle,
   ShieldCheck,
   Sparkles,
+  Tag,
   UserCheck,
   Users,
 } from 'lucide-react';
 import { useJob } from '@/context/JobContext';
+import { RUBROS } from '@/data/rubros';
 import {
   eliminarDocumentosDNI,
   eliminarImagenPublicaPorUrl,
@@ -39,11 +41,15 @@ export default function PerfilUsuarioPage() {
     esAdmin,
     prestadores,
     pedidos,
+    rubros,
     abrirModalAuth,
     cerrarSesion,
     actualizarVerificacionPerfil,
   } = useJob();
 
+  const listaRubros = rubros.length > 0 ? rubros : RUBROS;
+
+  const [rubroOficioEdit, setRubroOficioEdit] = useState('');
   const [direccionEdit, setDireccionEdit] = useState('');
   const [barrioEdit, setBarrioEdit] = useState('');
   const [localidadEdit, setLocalidadEdit] = useState('Oberá');
@@ -60,6 +66,7 @@ export default function PerfilUsuarioPage() {
 
   useEffect(() => {
     if (perfil) {
+      setRubroOficioEdit(perfil.rubro_oficio || '');
       setDireccionEdit(perfil.direccion || '');
       setBarrioEdit(perfil.barrio || '');
       setLocalidadEdit(perfil.localidad || 'Oberá');
@@ -327,6 +334,7 @@ export default function PerfilUsuarioPage() {
       localidad: localidadEdit,
       provincia: provinciaEdit,
       pais: paisEdit,
+      rubroOficio: rubroOficioEdit,
       fotoRostroUrl,
       dniFrentePath,
       dniDorsoPath,
@@ -521,6 +529,27 @@ export default function PerfilUsuarioPage() {
           </div>
 
           <form onSubmit={manejarGuardarCambios} className="space-y-4">
+            {/* Selector de Oficio / Rubro vinculado */}
+            <div className="space-y-1.5">
+              <label className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                <Tag className="h-3.5 w-3.5 text-orange-500" />
+                Oficio o rubro principal{' '}
+                {perfil.rol === 'prestador' ? '(Prestador)' : '(Opcional)'}
+              </label>
+              <select
+                value={rubroOficioEdit}
+                onChange={(e) => setRubroOficioEdit(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-900 focus:border-blue-800 focus:outline-none"
+              >
+                <option value="">— Seleccioná tu oficio o especialidad —</option>
+                {listaRubros.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             {/* Ubicación y Domicilio completo */}
             <div className="space-y-2.5">
               <label className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
