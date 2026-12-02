@@ -125,7 +125,7 @@ interface JobContextType {
     dniFrentePath?: string | null;
     dniDorsoPath?: string | null;
     terminosAceptados: boolean;
-  }) => Promise<{ error: string | null }>;
+  }) => Promise<{ error: string | null; requiereConfirmacionEmail?: boolean }>;
   actualizarVerificacionPerfil: (datos: {
     direccion?: string;
     barrio?: string;
@@ -536,10 +536,16 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
     dniDorsoPath?: string | null;
     terminosAceptados: boolean;
   }) => {
-    const { error } = await supabase.auth.signUp({
+    const redirectTo =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}/perfil`
+        : 'https://job.kravn.ar/perfil';
+
+    const { data, error } = await supabase.auth.signUp({
       email: datos.email.trim(),
       password: datos.password,
       options: {
+        emailRedirectTo: redirectTo,
         data: {
           nombre: datos.nombre.trim(),
           dni: datos.dni.replace(/\D/g, ''),
@@ -557,9 +563,23 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
         },
       },
     });
+
     if (error) return { error: error.message };
+
+    // Si el email ya estaba registrado y confirmado, Supabase devuelve identities vacío
+    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      return {
+        error: 'Este correo electrónico ya tiene una cuenta registrada. Probá desde "Ya tengo cuenta".',
+      };
+    }
+
+    // Si requiere confirmación por email, no cerramos el modal: mostramos pantalla de aviso
+    if (!data.session) {
+      return { error: null, requiereConfirmacionEmail: true };
+    }
+
     cerrarModalAuth();
-    return { error: null };
+    return { error: null, requiereConfirmacionEmail: false };
   };
 
   const actualizarVerificacionPerfil = async (datos: {
