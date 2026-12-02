@@ -72,7 +72,7 @@ export default function GeneradorQRAdmin() {
   }, [destinoActual.ruta, nombreComercioRef]);
 
   useEffect(() => {
-    if (!canvasPreviewRef.current) return;
+    if (!esAdmin || !canvasPreviewRef.current) return;
     void QRCode.toCanvas(canvasPreviewRef.current, urlFinal, {
       width: 240,
       margin: 2,
@@ -82,7 +82,7 @@ export default function GeneradorQRAdmin() {
         light: '#ffffff',
       },
     });
-  }, [urlFinal]);
+  }, [urlFinal, esAdmin]);
 
   if (!esAdmin) return null;
 
