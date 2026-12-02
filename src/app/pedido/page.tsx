@@ -1,23 +1,36 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
   Flame,
   MapPin,
   Megaphone,
+  UserCheck,
   Users,
 } from 'lucide-react';
 import { useJob } from '@/context/JobContext';
 import { RUBROS } from '@/data/rubros';
 import { UrgenciaPedido } from '@/types/marketplace';
 import SponsorBanner from '@/components/ui/SponsorBanner';
+import InputMovilAR from '@/components/ui/InputMovilAR';
+import { esMovilValidoAR, formatearTelefonoInternacional } from '@/utils/whatsapp';
 
 export default function PedidoAbiertoPage() {
-  const { pedidos, crearPedidoAbierto, postularAPedido } = useJob();
+  const {
+    pedidos,
+    crearPedidoAbierto,
+    postularAPedido,
+    rubros,
+    perfil,
+    estaLogueado,
+    abrirModalAuth,
+  } = useJob();
 
-  const [rubroId, setRubroId] = useState(RUBROS[0].id);
+  const listaRubros = rubros.length > 0 ? rubros : RUBROS;
+
+  const [rubroId, setRubroId] = useState(listaRubros[0]?.id || 'electricidad');
   const [titulo, setTitulo] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [barrioZona, setBarrioZona] = useState('');
@@ -25,10 +38,41 @@ export default function PedidoAbiertoPage() {
   const [clienteNombre, setClienteNombre] = useState('');
   const [clienteWhatsapp, setClienteWhatsapp] = useState('');
   const [publicadoOk, setPublicadoOk] = useState(false);
+  const [errorForm, setErrorForm] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (listaRubros.length > 0 && !listaRubros.some((r) => r.id === rubroId)) {
+      setRubroId(listaRubros[0].id);
+    }
+  }, [listaRubros, rubroId]);
+
+  useEffect(() => {
+    if (!perfil) return;
+    if (perfil.nombre) {
+      setClienteNombre((prev) => prev || perfil.nombre || '');
+    }
+    if (perfil.whatsapp) {
+      setClienteWhatsapp((prev) => prev || formatearTelefonoInternacional(perfil.whatsapp || ''));
+    }
+    if (perfil.barrio || perfil.localidad) {
+      const zonaPerfil = [perfil.barrio, perfil.localidad].filter(Boolean).join(', ');
+      setBarrioZona((prev) => prev || zonaPerfil);
+    }
+  }, [perfil]);
 
   const handlePublicar = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!titulo.trim() || !barrioZona.trim() || !clienteNombre.trim() || !clienteWhatsapp.trim()) {
+    setErrorForm(null);
+
+    if (!titulo.trim() || !barrioZona.trim() || !clienteNombre.trim()) {
+      setErrorForm('Completá el título del trabajo, tu barrio y tu nombre.');
+      return;
+    }
+
+    if (!esMovilValidoAR(clienteWhatsapp)) {
+      setErrorForm(
+        'Completá tu móvil en formato +54 (cód) número con 10 dígitos totales (sin 0 ni 15).'
+      );
       return;
     }
 
@@ -39,7 +83,7 @@ export default function PedidoAbiertoPage() {
       barrioZona: barrioZona.trim(),
       urgencia,
       clienteNombre: clienteNombre.trim(),
-      clienteWhatsapp: clienteWhatsapp.trim(),
+      clienteWhatsapp: formatearTelefonoInternacional(clienteWhatsapp),
     });
 
     setTitulo('');
@@ -86,6 +130,27 @@ export default function PedidoAbiertoPage() {
             </div>
           )}
 
+          {estaLogueado && perfil ? (
+            <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2 text-xs text-emerald-950">
+              <UserCheck className="h-4 w-4 shrink-0 text-emerald-700" />
+              <span>
+                Publicando como <strong>{perfil.nombre}</strong> ({perfil.puntos_confianza} pts de
+                confianza)
+              </span>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-700">
+              <span>Ingresá para autocompletar tus datos y dar más respaldo al pedido.</span>
+              <button
+                type="button"
+                onClick={() => abrirModalAuth()}
+                className="font-extrabold text-orange-600 hover:underline"
+              >
+                Ingresar
+              </button>
+            </div>
+          )}
+
           {/* Paso 1 */}
           <div className="space-y-3">
             <span className="inline-block rounded-full bg-blue-950 px-2.5 py-0.5 text-[11px] font-extrabold text-white">
@@ -98,9 +163,9 @@ export default function PedidoAbiertoPage() {
                 <select
                   value={rubroId}
                   onChange={(e) => setRubroId(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs font-medium"
+                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs font-medium focus:border-blue-900 focus:outline-none"
                 >
-                  {RUBROS.map((r) => (
+                  {listaRubros.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.nombre}
                     </option>
@@ -113,7 +178,7 @@ export default function PedidoAbiertoPage() {
                 <select
                   value={urgencia}
                   onChange={(e) => setUrgencia(e.target.value as UrgenciaPedido)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs font-medium"
+                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs font-medium focus:border-blue-900 focus:outline-none"
                 >
                   <option value="hoy">Urgente (Hoy mismo)</option>
                   <option value="esta_semana">Esta semana</option>
@@ -139,7 +204,7 @@ export default function PedidoAbiertoPage() {
                 placeholder="Ej. Cortar pasto de patio 10x25 y limpiar vereda"
                 value={titulo}
                 onChange={(e) => setTitulo(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"
+                className="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs focus:border-blue-900 focus:outline-none"
               />
             </div>
 
@@ -153,7 +218,7 @@ export default function PedidoAbiertoPage() {
                 placeholder="Ej. Barrio Villa Svea / Centro cerca de Av. Sarmiento"
                 value={barrioZona}
                 onChange={(e) => setBarrioZona(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"
+                className="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs focus:border-blue-900 focus:outline-none"
               />
             </div>
 
@@ -166,7 +231,7 @@ export default function PedidoAbiertoPage() {
                 placeholder="Ej. El pasto tiene unos 20 cm, hay acceso por portón lateral. Si retirás las ramas mejor."
                 value={descripcion}
                 onChange={(e) => setDescripcion(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"
+                className="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs focus:border-blue-900 focus:outline-none"
               />
             </div>
           </div>
@@ -186,23 +251,30 @@ export default function PedidoAbiertoPage() {
                   placeholder="Ej. Cristian K."
                   value={clienteNombre}
                   onChange={(e) => setClienteNombre(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"
+                  className="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs focus:border-blue-900 focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700">Tu WhatsApp</label>
-                <input
-                  type="tel"
-                  required
-                  placeholder="Ej. 3755 412345"
+                <label className="mb-1 block text-xs font-bold text-slate-700">Tu WhatsApp</label>
+                <InputMovilAR
                   value={clienteWhatsapp}
-                  onChange={(e) => setClienteWhatsapp(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"
+                  onChange={setClienteWhatsapp}
+                  required
+                  variante="light"
                 />
+                <p className="mt-1 text-[10px] text-slate-500">
+                  Sin 0 ni 15 · Ej: +54 (3755) 412345
+                </p>
               </div>
             </div>
           </div>
+
+          {errorForm && (
+            <p className="rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+              {errorForm}
+            </p>
+          )}
 
           <button
             type="submit"
@@ -226,7 +298,7 @@ export default function PedidoAbiertoPage() {
 
           <div className="space-y-3">
             {pedidosAbiertos.map((ped) => {
-              const rubro = RUBROS.find((r) => r.id === ped.rubroId);
+              const rubro = listaRubros.find((r) => r.id === ped.rubroId);
               const urg = etiquetaUrgencia[ped.urgencia];
               return (
                 <div
@@ -235,7 +307,7 @@ export default function PedidoAbiertoPage() {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <span className="rounded bg-blue-950 px-2 py-0.5 text-[11px] font-bold uppercase text-white">
-                      {rubro?.nombre}
+                      {rubro?.nombre || ped.rubroId}
                     </span>
                     <span
                       className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${urg.clase}`}

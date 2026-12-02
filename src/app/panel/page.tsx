@@ -9,8 +9,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useJob } from '@/context/JobContext';
-import { RUBROS } from '@/data/rubros';
 import RevisionIdentidadAdmin from '@/components/admin/RevisionIdentidadAdmin';
+import GestionRubrosAdmin from '@/components/admin/GestionRubrosAdmin';
 
 export default function PanelAdminPage() {
   const {
@@ -18,6 +18,7 @@ export default function PanelAdminPage() {
     pedidos,
     solicitudes,
     resenas,
+    rubros,
     cambiarEstadoPrestador,
     toggleVerificarPrestador,
     eliminarPrestadorSoft,
@@ -93,6 +94,9 @@ export default function PanelAdminPage() {
       {/* Auditoría de DNI privado y puntaje de confianza */}
       <RevisionIdentidadAdmin />
 
+      {/* Gestión de etiquetas de rubros de servicios */}
+      <GestionRubrosAdmin />
+
       {/* Gestión de Prestadores */}
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
         <h2 className="text-base font-extrabold text-slate-950">
@@ -101,7 +105,7 @@ export default function PanelAdminPage() {
 
         <div className="space-y-3">
           {activos.map((p) => {
-            const rubro = RUBROS.find((r) => r.id === p.rubroId);
+            const rubro = rubros.find((r) => r.id === p.rubroId);
             return (
               <div
                 key={p.id}
@@ -110,7 +114,7 @@ export default function PanelAdminPage() {
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="rounded bg-blue-950 px-2 py-0.5 text-[10px] font-bold uppercase text-white">
-                      {rubro?.nombre}
+                      {rubro?.nombre || p.rubroId}
                     </span>
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
@@ -202,15 +206,17 @@ export default function PanelAdminPage() {
 
         <div className="space-y-2.5">
           {pedidos.map((ped) => {
-            const rubro = RUBROS.find((r) => r.id === ped.rubroId);
+            const rubro = rubros.find((r) => r.id === ped.rubroId);
             return (
               <div
                 key={ped.id}
                 className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3.5 text-xs"
               >
                 <div>
-                  <span className="font-bold text-orange-600">{rubro?.nombre}</span> ·{' '}
-                  <strong className="text-slate-950">{ped.titulo}</strong>
+                  <span className="font-bold text-orange-600">
+                    {rubro?.nombre || ped.rubroId}
+                  </span>{' '}
+                  · <strong className="text-slate-950">{ped.titulo}</strong>
                   <p className="text-slate-500">
                     {ped.clienteNombre} ({ped.clienteWhatsapp}) · {ped.barrioZona} ·{' '}
                     {ped.postulacionesCount} postulados

@@ -26,7 +26,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { obtenerUrlFirmadaDNI } from '@/lib/storage';
+import { eliminarDocumentosDNI, obtenerUrlFirmadaDNI } from '@/lib/storage';
 import { useJob } from '@/context/JobContext';
 import { formatearTelefonoInternacional } from '@/utils/whatsapp';
 
@@ -249,16 +249,18 @@ export default function RevisionIdentidadAdmin() {
   const rechazarDocumentos = async (p: PerfilRevision) => {
     setProcesandoId(p.id);
 
+    await eliminarDocumentosDNI([p.dni_frente_path, p.dni_dorso_path]);
+
     const { data, error } = await supabase
-      .from('perfiles')
-      .update({
+    .from('perfiles')
+    .update({
         dni_frente_path: null,
         dni_dorso_path: null,
         identidad_verificada: false,
-      })
-      .eq('id', p.id)
-      .select('*')
-      .single();
+    })
+    .eq('id', p.id)
+    .select('*')
+    .single();
 
     if (!error) {
       setEnlacesAbiertos((prev) => {

@@ -1,12 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { CheckCircle2, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { CheckCircle2, Plus, ShieldCheck, Trash2, UserCheck } from 'lucide-react';
 import { useJob } from '@/context/JobContext';
 import { RUBROS } from '@/data/rubros';
 import { Prestador } from '@/types/marketplace';
 import SponsorBanner from '@/components/ui/SponsorBanner';
+import InputMovilAR from '@/components/ui/InputMovilAR';
+import { esMovilValidoAR, formatearTelefonoInternacional } from '@/utils/whatsapp';
 
 interface PackDraft {
   titulo: string;
@@ -17,16 +19,19 @@ interface PackDraft {
 }
 
 export default function PublicarPerfilPage() {
-  const { agregarPrestador } = useJob();
+  const { agregarPrestador, rubros, perfil, estaLogueado, abrirModalAuth } = useJob();
+
+  const listaRubros = rubros.length > 0 ? rubros : RUBROS;
 
   const [nombre, setNombre] = useState('');
-  const [rubroId, setRubroId] = useState(RUBROS[0].id);
+  const [rubroId, setRubroId] = useState(listaRubros[0]?.id || 'electricidad');
   const [barrioZona, setBarrioZona] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [cobraVisita, setCobraVisita] = useState<'gratis' | 'fijo'>('gratis');
   const [valorVisita, setValorVisita] = useState('8000');
   const [atiendeUrgencias, setAtiendeUrgencias] = useState(false);
+  const [errorForm, setErrorForm] = useState<string | null>(null);
 
   const [packs, setPacks] = useState<PackDraft[]>([
     {
@@ -39,6 +44,28 @@ export default function PublicarPerfilPage() {
   ]);
 
   const [prestadorCreado, setPrestadorCreado] = useState<Prestador | null>(null);
+
+  // Mantiene rubroId sincronizado si cambian las etiquetas desde Admin
+  useEffect(() => {
+    if (listaRubros.length > 0 && !listaRubros.some((r) => r.id === rubroId)) {
+      setRubroId(listaRubros[0].id);
+    }
+  }, [listaRubros, rubroId]);
+
+  // Autocompleta datos desde el perfil logueado sin pisar ediciones manuales
+  useEffect(() => {
+    if (!perfil) return;
+    if (perfil.nombre) {
+      setNombre((prev) => prev || perfil.nombre || '');
+    }
+    if (perfil.whatsapp) {
+      setWhatsapp((prev) => prev || formatearTelefonoInternacional(perfil.whatsapp || ''));
+    }
+    if (perfil.barrio || perfil.localidad) {
+      const zonaPerfil = [perfil.barrio, perfil.localidad].filter(Boolean).join(', ');
+      setBarrioZona((prev) => prev || zonaPerfil);
+    }
+  }, [perfil]);
 
   const agregarFilaPack = () => {
     if (packs.length >= 3) return;
@@ -66,7 +93,17 @@ export default function PublicarPerfilPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nombre.trim() || !barrioZona.trim() || !whatsapp.trim() || !descripcion.trim()) {
+    setErrorForm(null);
+
+    if (!nombre.trim() || !barrioZona.trim() || !descripcion.trim()) {
+      setErrorForm('Completá tu nombre, zona de trabajo y descripción de experiencia.');
+      return;
+    }
+
+    if (!esMovilValidoAR(whatsapp)) {
+      setErrorForm(
+        'Completá tu móvil en formato +54 (cód) número con 10 dígitos totales (sin 0 ni 15).'
+      );
       return;
     }
 
@@ -86,7 +123,7 @@ export default function PublicarPerfilPage() {
       nombre: nombre.trim(),
       rubroId,
       barrioZona: barrioZona.trim(),
-      whatsapp: whatsapp.trim(),
+      whatsapp: formatearTelefonoInternacional(whatsapp),
       descripcion: descripcion.trim(),
       valorVisita: montoVisita,
       textoVisita:
@@ -111,7 +148,7 @@ export default function PublicarPerfilPage() {
             </h1>
             <p className="text-xs text-slate-600">
               Tu ficha entró en estado <strong>Pendiente de validación</strong> para
-              verificar tu número de WhatsApp antes de salir pública.
+              verificar tu identidad y línea de WhatsApp antes de salir pública.
             </p>
           </div>
         </div>
@@ -121,20 +158,19 @@ export default function PublicarPerfilPage() {
             <strong>Nombre publicado:</strong> {prestadorCreado.nombre}
           </p>
           <p>
-            <strong>Enlace futuro:</strong> job.kravn.ar/prestador/{prestadorCreado.slug}
+            <strong>Enlace público:</strong> job.kravn.ar/prestador/{prestadorCreado.slug}
           </p>
           <p>
-            <strong>Modo Demo:</strong> Podés aprobar y verificar este perfil ahora mismo
-            desde la pestaña <strong>Admin</strong> para verlo en el directorio.
+            <strong>WhatsApp vinculado:</strong> {prestadorCreado.whatsapp}
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
           <Link
-            href="/panel"
-            className="rounded-xl bg-orange-500 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-orange-600"
+            href="/perfil"
+            className="rounded-xl bg-blue-950 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-blue-900"
           >
-            Ir a Admin para aprobarlo
+            Ver mi perfil y puntos de confianza
           </Link>
           <Link
             href="/"
@@ -159,6 +195,39 @@ export default function PublicarPerfilPage() {
         </p>
       </div>
 
+      {/* Aviso de sesión vinculada o invitación a crear cuenta verificada */}
+      {estaLogueado && perfil ? (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-950">
+          <div className="flex items-center gap-2">
+            <UserCheck className="h-4 w-4 shrink-0 text-emerald-700" />
+            <span>
+              Publicando con la cuenta verificada de <strong>{perfil.nombre}</strong> (
+              {perfil.puntos_confianza} pts de confianza).
+            </span>
+          </div>
+          <Link href="/perfil" className="shrink-0 font-bold underline">
+            Mi perfil
+          </Link>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-orange-200 bg-orange-50/80 px-4 py-3 text-xs text-orange-950">
+          <span>
+            ¿Querés que tu ficha quede vinculada a tu identidad verificada y sume puntos?
+          </span>
+          <button
+            type="button"
+            onClick={() =>
+              abrirModalAuth(
+                'Creá tu perfil verificado antes de publicar tu oficio para obtener la insignia de confianza.'
+              )
+            }
+            className="rounded-lg bg-orange-500 px-3 py-1.5 font-extrabold text-white hover:bg-orange-600"
+          >
+            Registrarme primero
+          </button>
+        </div>
+      )}
+
       <form
         onSubmit={handleSubmit}
         className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6"
@@ -174,7 +243,7 @@ export default function PublicarPerfilPage() {
               placeholder="Ej. Carlos Méndez · Electricidad"
               value={nombre}
               onChange={(e) => setNombre(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"
+              className="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs focus:border-blue-900 focus:outline-none"
             />
           </div>
 
@@ -183,9 +252,9 @@ export default function PublicarPerfilPage() {
             <select
               value={rubroId}
               onChange={(e) => setRubroId(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs focus:border-blue-900 focus:outline-none"
             >
-              {RUBROS.map((r) => (
+              {listaRubros.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.nombre}
                 </option>
@@ -196,17 +265,13 @@ export default function PublicarPerfilPage() {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-xs font-bold text-slate-700">
+            <label className="mb-1 block text-xs font-bold text-slate-700">
               WhatsApp de contacto
             </label>
-            <input
-              type="tel"
-              required
-              placeholder="Ej. 3755 412890"
-              value={whatsapp}
-              onChange={(e) => setWhatsapp(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"
-            />
+            <InputMovilAR value={whatsapp} onChange={setWhatsapp} required variante="light" />
+            <p className="mt-1 text-[10px] text-slate-500">
+              Sin 0 ni 15 · Ej: +54 (3755) 412890
+            </p>
           </div>
 
           <div>
@@ -219,7 +284,7 @@ export default function PublicarPerfilPage() {
               placeholder="Ej. Centro, Villa Svea, Villa Falk"
               value={barrioZona}
               onChange={(e) => setBarrioZona(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"
+              className="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs focus:border-blue-900 focus:outline-none"
             />
           </div>
         </div>
@@ -234,7 +299,7 @@ export default function PublicarPerfilPage() {
             placeholder="Contá qué trabajos hacés, tu experiencia y qué te diferencia (prolijidad, garantía, herramientas propias)..."
             value={descripcion}
             onChange={(e) => setDescripcion(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"
+            className="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs focus:border-blue-900 focus:outline-none"
           />
         </div>
 
@@ -357,10 +422,16 @@ export default function PublicarPerfilPage() {
         <div className="flex items-start gap-2 rounded-xl bg-blue-50 p-3 text-[11px] text-blue-950">
           <ShieldCheck className="h-4 w-4 shrink-0 text-orange-500" />
           <p>
-            Antes de publicar tu ficha verificamos tu línea de WhatsApp. Kravn Job conecta
+            Antes de publicar tu ficha verificamos tu identidad y línea de WhatsApp. Kravn Job conecta
             partes de forma transparente sin intermediar ni retener tus cobros.
           </p>
         </div>
+
+        {errorForm && (
+          <p className="rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+            {errorForm}
+          </p>
+        )}
 
         <button
           type="submit"

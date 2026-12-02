@@ -22,7 +22,12 @@ import {
   Users,
 } from 'lucide-react';
 import { useJob } from '@/context/JobContext';
-import { subirDocumentoDNI, subirImagenMarketplace } from '@/lib/storage';
+import {
+  eliminarDocumentosDNI,
+  eliminarImagenPublicaPorUrl,
+  subirDocumentoDNI,
+  subirImagenMarketplace,
+} from '@/lib/storage';
 
 const EMAIL_SOPORTE = 'soporte@kravn.ar';
 
@@ -115,9 +120,13 @@ export default function PerfilUsuarioPage() {
   const guardarFotoAdmin = async () => {
     if (!fotoRostro) return;
     setGuardando(true);
+    const fotoAnterior = perfil.foto_rostro_url;
     const url = await subirImagenMarketplace(fotoRostro, 'rostros');
     if (url) {
-      await actualizarVerificacionPerfil({ fotoRostroUrl: url });
+      const res = await actualizarVerificacionPerfil({ fotoRostroUrl: url });
+      if (!res.error && fotoAnterior && fotoAnterior !== url) {
+        await eliminarImagenPublicaPorUrl(fotoAnterior);
+      }
       setFotoRostro(null);
       setPreviewRostro(null);
       setMensajeOk('Foto de perfil actualizada.');
@@ -291,6 +300,10 @@ export default function PerfilUsuarioPage() {
     setMensajeOk(null);
     setGuardando(true);
 
+    const fotoAnterior = perfil.foto_rostro_url;
+    const frenteAnterior = perfil.dni_frente_path;
+    const dorsoAnterior = perfil.dni_dorso_path;
+
     let fotoRostroUrl: string | undefined;
     let dniFrentePath: string | undefined;
     let dniDorsoPath: string | undefined;
@@ -323,6 +336,14 @@ export default function PerfilUsuarioPage() {
     if (res.error) {
       setErrorMsg(res.error);
     } else {
+      if (fotoRostroUrl && fotoAnterior && fotoAnterior !== fotoRostroUrl) {
+        await eliminarImagenPublicaPorUrl(fotoAnterior);
+      }
+      await eliminarDocumentosDNI([
+        dniFrentePath && frenteAnterior !== dniFrentePath ? frenteAnterior : null,
+        dniDorsoPath && dorsoAnterior !== dniDorsoPath ? dorsoAnterior : null,
+      ]);
+
       setFotoRostro(null);
       setPreviewRostro(null);
       setDniFrente(null);

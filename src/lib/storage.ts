@@ -56,3 +56,30 @@ export async function obtenerUrlFirmadaDNI(rutaPrivada: string): Promise<string 
   if (error) return null;
   return data.signedUrl;
 }
+
+export async function eliminarImagenPublicaPorUrl(publicUrl?: string | null): Promise<void> {
+  if (!publicUrl) return;
+  const marcador = '/storage/v1/object/public/imagenes/';
+  const idx = publicUrl.indexOf(marcador);
+  if (idx === -1) return;
+
+  const pathRelativo = decodeURIComponent(publicUrl.slice(idx + marcador.length));
+  if (!pathRelativo) return;
+
+  const { error } = await supabase.storage.from('imagenes').remove([pathRelativo]);
+  if (error) {
+    console.warn('No se pudo eliminar imagen anterior:', error.message);
+  }
+}
+
+export async function eliminarDocumentosDNI(
+  paths: Array<string | null | undefined>
+): Promise<void> {
+  const validos = paths.filter((p): p is string => Boolean(p && p.trim()));
+  if (validos.length === 0) return;
+
+  const { error } = await supabase.storage.from('documentos_identidad').remove(validos);
+  if (error) {
+    console.warn('No se pudieron eliminar documentos DNI anteriores:', error.message);
+  }
+}
