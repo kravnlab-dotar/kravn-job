@@ -11,6 +11,7 @@ import {
 import { useJob } from '@/context/JobContext';
 import RevisionIdentidadAdmin from '@/components/admin/RevisionIdentidadAdmin';
 import GestionRubrosAdmin from '@/components/admin/GestionRubrosAdmin';
+import GestionSponsorsAdmin from '@/components/admin/GestionSponsorsAdmin';
 
 export default function PanelAdminPage() {
   const {
@@ -96,6 +97,9 @@ export default function PanelAdminPage() {
 
       {/* Gestión de etiquetas de rubros de servicios */}
       <GestionRubrosAdmin />
+
+      {/* Gestión de publicidades y auspiciantes comerciales */}
+      <GestionSponsorsAdmin />
 
       {/* Gestión de Prestadores */}
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">

@@ -23,6 +23,8 @@ import {
 import { generarSlug } from '@/utils/texto';
 import { supabase } from '@/lib/supabase';
 import { RUBROS } from '@/data/rubros';
+import { SPONSORS_LOCALES } from '@/data/sponsors';
+import type { SponsorConfig } from '@/components/ui/SponsorBanner';
 
 interface NuevoPrestadorInput {
   nombre: string;
@@ -105,6 +107,7 @@ interface JobContextType {
   solicitudes: Solicitud[];
   resenas: Resena[];
   rubros: Rubro[];
+  sponsors: SponsorConfig[];
   modalAuthAbierto: boolean;
   motivoModalAuth: string;
   abrirModalAuth: (motivo?: string) => void;
@@ -194,6 +197,8 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
   [...RUBROS].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }))
 );
 
+  const [sponsors, setSponsors] = useState<SponsorConfig[]>(SPONSORS_LOCALES);
+
   const [modalAuthAbierto, setModalAuthAbierto] = useState(false);
   const [motivoModalAuth, setMotivoModalAuth] = useState(
     'Creá tu cuenta gratis en 10 segundos para ver tarifas exactas y contactar directo por WhatsApp.'
@@ -282,17 +287,43 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
   const recargarDatos = useCallback(async () => {
     setCargando(true);
 
-    const [resPrestadores, resServicios, resPedidos, resResenas, resRubros] = await Promise.all([
-      supabase.from('prestadores_publico').select('*').order('verificado', { ascending: false }),
-      supabase.from('servicios_pack_publico').select('*').order('orden', { ascending: true }),
-      supabase.from('pedidos_abiertos_publico').select('*').order('created_at', { ascending: false }),
-      supabase.from('resenas').select('*').order('created_at', { ascending: false }),
-      supabase
-     .from('rubros')
-     .select('*')
-     .eq('activo', true)
-     .order('nombre', { ascending: true }),
- ]);
+    const [resPrestadores, resServicios, resPedidos, resResenas, resRubros, resSponsors] =
+      await Promise.all([
+        supabase.from('prestadores_publico').select('*').order('verificado', { ascending: false }),
+        supabase.from('servicios_pack_publico').select('*').order('orden', { ascending: true }),
+        supabase.from('pedidos_abiertos_publico').select('*').order('created_at', { ascending: false }),
+        supabase.from('resenas').select('*').order('created_at', { ascending: false }),
+        supabase
+          .from('rubros')
+          .select('*')
+          .eq('activo', true)
+          .order('nombre', { ascending: true }),
+        supabase
+          .from('sponsors')
+          .select('*')
+          .eq('activo', true)
+          .order('orden', { ascending: true })
+          .order('created_at', { ascending: false }),
+      ]);
+
+    if (resSponsors.data && resSponsors.data.length > 0) {
+      setSponsors(
+        resSponsors.data.map((s) => ({
+          id: s.id,
+          nombre: s.nombre,
+          badge: s.badge || 'Auspiciante Local',
+          zona: s.zona || 'Oberá · Misiones',
+          tituloOferta: s.titulo_oferta,
+          descripcion: s.descripcion,
+          whatsapp: s.whatsapp,
+          rubros: Array.isArray(s.rubros) && s.rubros.length > 0 ? s.rubros : ['_general'],
+          imagenUrl: s.imagen_url || undefined,
+          esPromoEspacio: Boolean(s.es_promo_espacio),
+        }))
+      );
+    } else {
+      setSponsors(SPONSORS_LOCALES);
+    }
 
  if (resRubros.data && resRubros.data.length > 0) {
    const mapaBase = new Map(RUBROS.map((r) => [r.id, r]));
@@ -912,6 +943,7 @@ export function JobProvider({ children }: { children: React.ReactNode }) {
         solicitudes,
         resenas,
         rubros,
+        sponsors,
         modalAuthAbierto,
         motivoModalAuth,
         abrirModalAuth,

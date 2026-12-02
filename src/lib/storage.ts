@@ -1,16 +1,67 @@
 import { supabase } from './supabase';
 
+async function optimizarImagenAWebP(file: File, maxAncho = 800): Promise<Blob | File> {
+  if (typeof document === 'undefined' || !file.type.startsWith('image/')) {
+    return file;
+  }
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const escala = img.width > maxAncho ? maxAncho / img.width : 1;
+      const ancho = Math.round(img.width * escala);
+      const alto = Math.round(img.height * escala);
+
+      const canvas = document.createElement('canvas');
+      canvas.width = ancho;
+      canvas.height = alto;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(file);
+        return;
+      }
+
+      ctx.drawImage(img, 0, 0, ancho, alto);
+      canvas.toBlob(
+        (blob) => {
+          resolve(blob || file);
+        },
+        'image/webp',
+        0.85
+      );
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+
+    img.src = objectUrl;
+  });
+}
+
 export async function subirImagenMarketplace(
   file: File,
-  carpeta: 'prestadores' | 'pedidos' | 'rostros'
+  carpeta: 'prestadores' | 'pedidos' | 'rostros' | 'sponsors'
 ): Promise<string | null> {
-  const extension = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+  const archivoProcesado =
+    carpeta === 'sponsors' ? await optimizarImagenAWebP(file, 800) : file;
+
+  const esWebP = archivoProcesado.type === 'image/webp';
+  const extension = esWebP
+    ? 'webp'
+    : file.name.split('.').pop()?.toLowerCase() || 'jpg';
+
   const nombreArchivo = `${carpeta}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
 
   const { error } = await supabase.storage
     .from('imagenes')
-    .upload(nombreArchivo, file, {
+    .upload(nombreArchivo, archivoProcesado, {
       cacheControl: '3600',
+      contentType: archivoProcesado.type || undefined,
       upsert: false,
     });
 
