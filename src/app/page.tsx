@@ -16,9 +16,9 @@ import {
   MapPin,
   MessageCircle,
   PlusCircle,
-  ShieldCheck,
   Sparkles,
   Star,
+  Tag,
   UserPlus,
 } from 'lucide-react';
 import { useJob } from '@/context/JobContext';
@@ -73,7 +73,16 @@ const PASOS_EDUCATIVOS = {
 };
 
 export default function DirectorioPage() {
-  const { prestadores, pedidos, obtenerPromedioPrestador, estaLogueado, abrirModalAuth } = useJob();
+  const {
+    prestadores,
+    pedidos,
+    rubros,
+    obtenerPromedioPrestador,
+    estaLogueado,
+    abrirModalAuth,
+  } = useJob();
+
+  const listaRubros = rubros.length > 0 ? rubros : RUBROS;
 
   const [rolGuia, setRolGuia] = useState<'vecino' | 'prestador'>('vecino');
   const [mostrarGuia, setMostrarGuia] = useState(true);
@@ -97,7 +106,7 @@ export default function DirectorioPage() {
     if (soloVisitaGratis && p.valorVisita !== null) return false;
 
     if (termino) {
-      const rubroObj = RUBROS.find((r) => r.id === p.rubroId);
+      const rubroObj = listaRubros.find((r) => r.id === p.rubroId);
       const rubroNombre = rubroObj ? rubroObj.nombre : '';
       const packsTexto = p.packs
         .map((pk) => pk.titulo + ' ' + pk.descripcion)
@@ -125,7 +134,7 @@ export default function DirectorioPage() {
     <div className="space-y-6">
       {/* HERO DUAL: Vecinos / Hogares + Prestadores de Servicios */}
       <section className="grid gap-4 lg:grid-cols-2">
-        {/* Tarjeta 1: Para Vecinos / Hogares (Tu cuadro azul original) */}
+        {/* Tarjeta 1: Para Vecinos / Hogares */}
         <div className="flex flex-col justify-between rounded-2xl border border-blue-900 bg-gradient-to-br from-slate-950 via-blue-950 to-blue-900 p-6 text-white shadow-sm">
           <div className="space-y-2.5">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-700/60 bg-blue-900/90 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-orange-300">
@@ -159,7 +168,7 @@ export default function DirectorioPage() {
           </div>
         </div>
 
-        {/* Tarjeta 2: Versión duplicada hablándole al Prestador de Servicios */}
+        {/* Tarjeta 2: Para Oficios y Prestadores */}
         <div className="flex flex-col justify-between rounded-2xl border border-orange-500/40 bg-gradient-to-br from-blue-950 via-slate-900 to-slate-950 p-6 text-white shadow-sm">
           <div className="space-y-2.5">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-500 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-white">
@@ -193,7 +202,7 @@ export default function DirectorioPage() {
         </div>
       </section>
 
-      {/* BLOQUE EDUCATIVO ESTILO VIDAFLOW: Cómo funciona para ambas partes */}
+      {/* BLOQUE EDUCATIVO: Cómo funciona para ambas partes */}
       <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -211,7 +220,6 @@ export default function DirectorioPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Selector de rol estilo VidaFlow */}
             <div className="flex rounded-xl border border-slate-200 bg-slate-100 p-1">
               <button
                 type="button"
@@ -286,46 +294,40 @@ export default function DirectorioPage() {
         )}
       </section>
 
-      {/* Buscador + Filtros rápidos */}
+      {/* Buscador + Selector desplegable de Rubros + Filtros rápidos */}
       <section
         id="directorio-oficios"
         className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4"
       >
-        <BuscadorCatalogo valor={busqueda} onChange={setBusqueda} />
+        <div className="grid items-center gap-2.5 sm:grid-cols-12">
+          <div className="sm:col-span-7">
+            <BuscadorCatalogo valor={busqueda} onChange={setBusqueda} />
+          </div>
 
-        {/* Píldoras de rubros */}
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          <button
-            type="button"
-            onClick={() => setRubroFiltro('todos')}
-            className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
-              rubroFiltro === 'todos'
-                ? 'bg-blue-950 text-white'
-                : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
-            }`}
-          >
-            Todos los rubros ({prestadoresActivos.length})
-          </button>
-
-          {RUBROS.map((rubro) => {
-            const count = prestadoresActivos.filter((p) => p.rubroId === rubro.id).length;
-            if (count === 0) return null;
-            const activo = rubroFiltro === rubro.id;
-            return (
-              <button
-                key={rubro.id}
-                type="button"
-                onClick={() => setRubroFiltro(rubro.id)}
-                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
-                  activo
-                    ? 'bg-orange-500 text-white'
-                    : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
-                }`}
-              >
-                {rubro.nombre} ({count})
-              </button>
-            );
-          })}
+          <div className="relative sm:col-span-5">
+            <Tag className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-orange-500" />
+            <select
+              aria-label="Filtrar por rubro o servicio"
+              value={rubroFiltro}
+              onChange={(e) => setRubroFiltro(e.target.value)}
+              className="w-full appearance-none rounded-xl border border-slate-300 bg-slate-50 py-2.5 pr-9 pl-10 text-xs font-extrabold text-slate-900 transition hover:border-blue-900 focus:border-blue-950 focus:bg-white focus:outline-none"
+            >
+              <option value="todos">
+                Todos los rubros ({prestadoresActivos.length})
+              </option>
+              {listaRubros.map((rubro) => {
+                const count = prestadoresActivos.filter(
+                  (p) => p.rubroId === rubro.id
+                ).length;
+                return (
+                  <option key={rubro.id} value={rubro.id}>
+                    {rubro.nombre} ({count})
+                  </option>
+                );
+              })}
+            </select>
+            <ChevronDown className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-slate-500" />
+          </div>
         </div>
 
         {/* Filtros de confianza y urgencia */}
@@ -372,6 +374,20 @@ export default function DirectorioPage() {
             <Sparkles className="h-3.5 w-3.5 text-orange-500" />
             Presupuesto sin cargo
           </button>
+
+          {(rubroFiltro !== 'todos' ||
+            soloVerificados ||
+            soloUrgencias ||
+            soloVisitaGratis ||
+            busqueda.trim() !== '') && (
+            <button
+              type="button"
+              onClick={limpiarFiltros}
+              className="ml-auto text-[11px] font-extrabold text-orange-600 hover:underline"
+            >
+              Limpiar filtros
+            </button>
+          )}
         </div>
       </section>
 
@@ -406,8 +422,8 @@ export default function DirectorioPage() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {prestadoresFiltrados.map((prestador) => {
-            const rubro = RUBROS.find((r) => r.id === prestador.rubroId);
-            const rubroLabel = rubro ? rubro.nombre : 'Servicios';
+            const rubro = listaRubros.find((r) => r.id === prestador.rubroId);
+            const rubroLabel = rubro ? rubro.nombre : prestador.rubroId || 'Servicios';
             const { promedio, total } = obtenerPromedioPrestador(prestador.id);
             const packDestacado = prestador.packs[0];
 
