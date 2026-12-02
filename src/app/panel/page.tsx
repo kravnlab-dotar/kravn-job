@@ -12,6 +12,7 @@ import { useJob } from '@/context/JobContext';
 import RevisionIdentidadAdmin from '@/components/admin/RevisionIdentidadAdmin';
 import GestionRubrosAdmin from '@/components/admin/GestionRubrosAdmin';
 import GestionSponsorsAdmin from '@/components/admin/GestionSponsorsAdmin';
+import GeneradorQRAdmin from '@/components/admin/GeneradorQRAdmin';
 
 export default function PanelAdminPage() {
   const {
@@ -100,6 +101,9 @@ export default function PanelAdminPage() {
 
       {/* Gestión de publicidades y auspiciantes comerciales */}
       <GestionSponsorsAdmin />
+
+      {/* Kit QR para calcos, tarjetas y difusión física en comercios */}
+      <GeneradorQRAdmin />
 
       {/* Gestión de Prestadores */}
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
