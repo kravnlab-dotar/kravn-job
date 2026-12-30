@@ -32,7 +32,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="es">
-      <body className="min-h-screen bg-slate-50 text-slate-900 antialiased">
+      <body className="min-h-screen overflow-x-clip bg-slate-50 text-slate-900 antialiased">
         <JobProvider>
           <InstalarAppBanner />
           <Suspense fallback={<div className="h-14 border-b border-slate-200 bg-white" />}>

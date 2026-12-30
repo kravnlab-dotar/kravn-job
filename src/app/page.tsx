@@ -28,6 +28,7 @@ import { crearLinkWhatsApp } from '@/utils/whatsapp';
 import BuscadorCatalogo from '@/components/ui/BuscadorCatalogo';
 import SponsorBanner from '@/components/ui/SponsorBanner';
 import CompartirAppButton from '@/components/ui/CompartirAppButton';
+import Image from 'next/image';
 
 const PASOS_EDUCATIVOS = {
   vecino: [
@@ -132,72 +133,90 @@ export default function DirectorioPage() {
 
   return (
     <div className="space-y-6">
-      {/* HERO DUAL: Vecinos / Hogares + Prestadores de Servicios */}
-      <section className="grid gap-4 lg:grid-cols-2">
-        {/* Tarjeta 1: Para Vecinos / Hogares */}
-        <div className="flex flex-col justify-between rounded-2xl border border-blue-900 bg-gradient-to-br from-slate-950 via-blue-950 to-blue-900 p-6 text-white shadow-sm">
-          <div className="space-y-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-700/60 bg-blue-900/90 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-orange-300">
-              <Home className="h-3.5 w-3.5 text-orange-400" />
-              Para Vecinos y Hogares
-            </span>
-            <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">
-              Resolvé arreglos y servicios en tu casa sin dar vueltas
-            </h1>
-            <p className="text-xs leading-relaxed text-blue-100 sm:text-sm">
-              Tarifas de referencia a la vista, tiempos de respuesta reales y reseñas
-              únicamente de vecinos que ya contrataron.
-            </p>
-          </div>
-
-          <div className="mt-5 flex flex-wrap items-center gap-2.5">
-            <Link
-              href="/pedido"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-orange-600"
-            >
-              <PlusCircle className="h-4 w-4" />
-              Publicar Pedido Abierto ({pedidosAbiertosCount})
-            </Link>
-            <a
-              href="#directorio-oficios"
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-blue-400/40 bg-blue-950/70 px-3.5 py-2.5 text-xs font-bold text-blue-100 transition hover:bg-blue-900"
-            >
-              Explorar rubros
-              <ArrowRight className="h-3.5 w-3.5" />
-            </a>
-          </div>
+      {/* HERO AJUSTABLE SIN RECORTES + TARJETAS PISANDO LA BASE */}
+      <section className="relative">
+        {/* En móvil va de borde a borde (-mx-4 -mt-6); en escritorio se ajusta exacto al contenedor sin salirse */}
+        <div className="relative -mx-4 -mt-6 overflow-hidden sm:mx-0 sm:mt-0 sm:rounded-2xl">
+          <Image
+            src="/kravn-job-servicios-varios-hero.png"
+            alt="Kravn Job · Servicios y oficios locales"
+            width={1280}
+            height={667}
+            priority
+            sizes="(max-width: 1024px) 100vw, 1024px"
+            className="block h-auto w-full"
+          />
+          {/* Degradado sutil inferior para fundir la foto con las tarjetas */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-slate-50 via-slate-50/40 to-transparent sm:h-16" />
         </div>
 
-        {/* Tarjeta 2: Para Oficios y Prestadores */}
-        <div className="flex flex-col justify-between rounded-2xl border border-orange-500/40 bg-gradient-to-br from-blue-950 via-slate-900 to-slate-950 p-6 text-white shadow-sm">
-          <div className="space-y-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-500 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-white">
-              <Briefcase className="h-3.5 w-3.5" />
-              Para Oficios y Prestadores
-            </span>
-            <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">
-              Conseguí trabajos cerca tuyo sin perderte en grupos de Facebook
-            </h2>
-            <p className="text-xs leading-relaxed text-slate-200 sm:text-sm">
-              Mostrá tus tarifas base, recibí consultas claras en tu WhatsApp y construí
-              reputación verificada sin pagar comisiones por trabajo.
-            </p>
+        {/* Tarjetas Duales pisando la parte inferior de la imagen */}
+        <div className="relative z-10 -mt-4 grid gap-4 sm:-mt-6 lg:-mt-0 lg:grid-cols-2">
+          {/* Tarjeta 1: Para Vecinos / Hogares */}
+          <div className="flex flex-col justify-between rounded-2xl border border-blue-900 bg-gradient-to-br from-slate-950 via-blue-950 to-blue-900 p-6 text-white shadow-xl">
+            <div className="space-y-2.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-700/60 bg-blue-900/90 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-orange-300">
+                <Home className="h-3.5 w-3.5 text-orange-400" />
+                Para Vecinos y Hogares
+              </span>
+              <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">
+                Resolvé arreglos y servicios en tu casa sin dar vueltas
+              </h1>
+              <p className="text-xs leading-relaxed text-blue-100 sm:text-sm">
+                Tarifas de referencia a la vista, tiempos de respuesta reales y reseñas
+                únicamente de vecinos que ya contrataron.
+              </p>
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center gap-2.5">
+              <Link
+                href="/pedido"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-orange-600"
+              >
+                <PlusCircle className="h-4 w-4" />
+                Publicar Pedido Abierto ({pedidosAbiertosCount})
+              </Link>
+              <a
+                href="#directorio-oficios"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-blue-400/40 bg-blue-950/70 px-3.5 py-2.5 text-xs font-bold text-blue-100 transition hover:bg-blue-900"
+              >
+                Explorar rubros
+                <ArrowRight className="h-3.5 w-3.5" />
+              </a>
+            </div>
           </div>
 
-          <div className="mt-5 flex flex-wrap items-center gap-2.5">
-            <Link
-              href="/publicar"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-extrabold text-blue-950 shadow-sm transition hover:bg-orange-50"
-            >
-              <UserPlus className="h-4 w-4 text-orange-600" />
-              Publicar mi oficio gratis
-            </Link>
-            <Link
-              href="/pedido"
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-orange-400/50 bg-orange-500/15 px-3.5 py-2.5 text-xs font-bold text-orange-200 transition hover:bg-orange-500/25"
-            >
-              Ver pedidos de clientes ({pedidosAbiertosCount})
-            </Link>
+          {/* Tarjeta 2: Para Oficios y Prestadores */}
+          <div className="flex flex-col justify-between rounded-2xl border border-orange-500/40 bg-gradient-to-br from-blue-950 via-slate-900 to-slate-950 p-6 text-white shadow-xl">
+            <div className="space-y-2.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-500 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-white">
+                <Briefcase className="h-3.5 w-3.5" />
+                Para Oficios y Prestadores
+              </span>
+              <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">
+                Conseguí trabajos cerca tuyo sin perderte en grupos de Facebook
+              </h2>
+              <p className="text-xs leading-relaxed text-slate-200 sm:text-sm">
+                Mostrá tus tarifas base, recibí consultas claras en tu WhatsApp y construí
+                reputación verificada sin pagar comisiones por trabajo.
+              </p>
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center gap-2.5">
+              <Link
+                href="/publicar"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-extrabold text-blue-950 shadow-sm transition hover:bg-orange-50"
+              >
+                <UserPlus className="h-4 w-4 text-orange-600" />
+                Publicar mi oficio gratis
+              </Link>
+              <Link
+                href="/pedido"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-orange-400/50 bg-orange-500/15 px-3.5 py-2.5 text-xs font-bold text-orange-200 transition hover:bg-orange-500/25"
+              >
+                Ver pedidos de clientes ({pedidosAbiertosCount})
+              </Link>
+            </div>
           </div>
         </div>
       </section>
